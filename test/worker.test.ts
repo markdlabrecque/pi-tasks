@@ -1,5 +1,5 @@
-// The agents' tools through a real session worker: a session's list is made on the first add, read and changed; a
-// global list a person made is reached from the session.
+// The agents' tools through a real session worker: the first add makes a level's list, Global's too; tasks are numbered
+// and referred to by their level's prefix.
 import assert from "node:assert/strict";
 import { cp, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -37,26 +37,29 @@ afterEach(async () => {
 	}
 });
 
-it("adds to the session's list, changes the task and reads it back", async () => {
+it("adds at session and global, numbers them, and changes one by its id", async () => {
 	const code = `
-		const { list, task } = await tools.pi_tasks__list__add({ level: "session", title: "Write docs" });
-		await tools.pi_tasks__list__update({ list, task, status: "doing" });
-		const global = await tools.pi_tasks__list__add({ level: "global", title: "x" }).then(() => "made", (e) => String(e));
-		return { ...(await tools.pi_tasks__list__tasks({})), global };
+		const add = (level, title) => tools.pi_tasks__list__add({ level, title });
+		const ids = [await add("session", "a"), await add("session", "b"), await add("global", "c")].map((t) => t.id);
+		await tools.pi_tasks__list__update({ id: "#2", status: "done" });
+		await tools.pi_tasks__list__update({ id: "!1", status: "doing" });
+		const project = await add("project", "x").then(() => "added", (e) => String(e));
+		const { tasks } = await tools.pi_tasks__list__tasks({ done: "yes" });
+		return { ids, project, tasks: tasks.map((t) => [t.id, t.title, t.status]) };
 	`;
 	h.respond([
 		fauxAssistantMessage([fauxToolCall("codemode", { code })], { stopReason: "toolUse" }),
 		fauxAssistantMessage([fauxText("Done.")]),
 	]);
-	assert.equal((await h.ask("Track the docs.", context)).status, "done");
+	assert.equal((await h.ask("Track these.", context)).status, "done");
 	const text = h.results()[0]!.text;
 	const answer = JSON.parse(text.slice(text.indexOf("{")));
-	assert.equal(answer.lists.length, 1, text);
-	assert.equal(answer.lists[0].level, "session");
-	assert.deepEqual(
-		answer.lists[0].tasks.map((task: { title: string; status: string }) => [task.title, task.status]),
-		[["Write docs", "doing"]],
-	);
-	// Agents have no role that makes things in Global: the refusal says so.
-	assert.match(answer.global, /Admin|Editor|role/);
+	assert.deepEqual(answer.ids, ["#1", "#2", "!1"], text);
+	assert.deepEqual(answer.tasks, [
+		["!1", "c", "doing"],
+		["#1", "a", "todo"],
+		["#2", "b", "done"],
+	]);
+	// The test's session is in no project.
+	assert.match(answer.project, /noLevel|no project level/);
 });

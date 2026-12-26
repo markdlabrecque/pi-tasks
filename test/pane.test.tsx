@@ -1,5 +1,5 @@
-// The Tasks pane on page stand-ins: a section per level, each with its own list's tasks; a level with no list offers
-// the add row, which makes one.
+// The Tasks pane on page stand-ins: a section per level, each with its own list's tasks under their ids; nothing to
+// add or change them with.
 import assert from "node:assert/strict";
 import { afterEach, it } from "node:test";
 import { BACKGROUND_CONTEXT as context, type SessionId } from "@earendil-works/pi-roam/v1";
@@ -36,7 +36,6 @@ it("shows each level, Global's tasks under Global", async () => {
 								workspace: session,
 								kind: ids.kind("pi.sessions.session"),
 								name: "Fix",
-								makes: [ListKind.name],
 							},
 						],
 					},
@@ -61,9 +60,10 @@ it("shows each level, Global's tasks under Global", async () => {
 	);
 	await page.screen.findByText("Renew the domain");
 	const within = (name: string) => page.screen.getByRole("region", { name }).textContent ?? "";
-	assert.match(within("Global"), /Renew the domain/);
+	assert.match(within("Global"), /!1Renew the domain/);
 	assert.match(within("Project: Website"), /No tasks yet/);
 	assert.match(within("This session"), /No tasks yet/);
-	assert.ok(page.screen.getByRole("region", { name: "This session" }).querySelector("input") !== null);
+	assert.equal(page.screen.queryAllByRole("textbox").length, 0);
+	assert.equal(page.screen.queryAllByRole("combobox").length, 0);
 	assert.deepEqual(page.errors, []);
 });

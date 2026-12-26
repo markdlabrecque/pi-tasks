@@ -1,22 +1,20 @@
-// The page: the sidebar item, the Tasks pane among a session's side panes, a list's own view, and the texts.
+// The page: the sidebar item, the Tasks pane among a session's side panes, the list kind's title, and the texts.
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { TaskAltIcon, type ThingViewProps, thingPage } from "@earendil-works/pi-roam/v1/web";
+import { TaskAltIcon, thingPage } from "@earendil-works/pi-roam/v1/web";
 import { CodingRailSections } from "@earendil-works/pi-roam/v1/web/coding";
 import { SessionParts, sidePart } from "@earendil-works/pi-roam/v1/web/transcript";
-import { ListKind, ListView } from "./contract.ts";
+import { ListKind } from "./contract.ts";
 import { TasksPaneToken } from "./contract.web.ts";
-import { TaskList } from "./list.tsx";
 import { messages } from "./messages.ts";
 import { TasksPane } from "./pane.tsx";
 import { piTasksPlugin } from "./plugin.ts";
 import { TasksRailItem } from "./rail.tsx";
-import styles from "./tasks.module.css";
 
 export default defineFacet((_host, self) => {
 	thingPage(self, ListKind, {
 		title: messages.message("kindTitle"),
 		icon: TaskAltIcon,
-		views: [{ id: ListView, title: messages.message("view"), area: "main", component: ListScreen, read: ["tasks"] }],
+		views: [],
 	});
 	self.contribute(SessionParts, [
 		sidePart({
@@ -32,11 +30,3 @@ export default defineFacet((_host, self) => {
 	]);
 	self.contribute(Translations, messages.translations);
 });
-
-function ListScreen({ held }: ThingViewProps<typeof ListKind, ["tasks"]>) {
-	return (
-		<div className={styles.pane}>
-			<TaskList held={held} />
-		</div>
-	);
-}

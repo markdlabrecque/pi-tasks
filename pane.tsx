@@ -1,28 +1,23 @@
-// The Tasks pane: a section per level (this session, its project, Global). A level with no list yet shows the add row
-// to who may make one there; the first task makes it.
+// The Tasks pane: a section per level (this session, its project, Global), each with its list's tasks.
 import { Text } from "@earendil-works/elanor-react";
-import { mayMake, type ThingListRow, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import type { ThingListRow, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
 	ErrorLine,
 	NotAvailable,
 	type Target,
-	useAction,
 	useLocate,
-	useMakeIn,
 	useMessages,
 	useThing,
 	useThings,
-	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
 import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useMemo } from "react";
-import { type ListId, ListKind } from "./contract.ts";
-import { AddRow, TaskList } from "./list.tsx";
+import { type Level, type ListId, ListKind, PREFIX } from "./contract.ts";
+import { TaskList } from "./list.tsx";
 import { messages } from "./messages.ts";
 import styles from "./tasks.module.css";
 
 const TASKS = ["tasks"] as const;
-const MAKES = ["makes"] as const;
 
 export function TasksPane({ session }: SidePartProps<undefined>) {
 	const { t } = useMessages(messages);
@@ -36,24 +31,23 @@ export function TasksPane({ session }: SidePartProps<undefined>) {
 	if (located.kind !== "ready" || lists.kind !== "ready") return <NotAvailable />;
 
 	const { path } = located;
-	const root = path[0]!.workspace;
 	const project = path.length > 2 ? path.at(-2) : undefined;
 	const rows = lists.rows.filter((row) => row.letIn && !row.hidden);
 	// Rows come nearest last; the nearest of a level is its list.
 	const at = (is: (row: ThingListRow) => boolean) => rows.findLast(is);
 	return (
 		<div className={styles.pane}>
-			<Level place={session} row={at((row) => row.from === null)} session={session} title={t("session")} />
+			<Section level="session" row={at((row) => row.from === null)} session={session} title={t("session")} />
 			{project !== undefined && (
-				<Level
-					place={project.workspace}
+				<Section
+					level="project"
 					row={at((row) => row.from !== null && row.level > 0)}
 					session={session}
 					title={t("project", project.name)}
 				/>
 			)}
-			<Level
-				place={root}
+			<Section
+				level="global"
 				row={at((row) => row.from !== null && row.level === 0)}
 				session={session}
 				title={t("global")}
@@ -62,53 +56,43 @@ export function TasksPane({ session }: SidePartProps<undefined>) {
 	);
 }
 
-function Level({
+function Section({
 	title,
+	level,
 	session,
-	place,
 	row,
 }: {
 	readonly title: string;
+	readonly level: Level;
 	readonly session: WorkspaceId;
-	/** Where a list of this level is made. */
-	readonly place: WorkspaceId;
 	readonly row: ThingListRow | undefined;
 }) {
+	const { t } = useMessages(messages);
 	return (
 		<section aria-label={title} className={styles.level}>
 			<h3 className={styles.heading}>{title}</h3>
-			{row === undefined ? <NoList place={place} /> : <Held session={session} thing={row.thing as ListId} />}
+			{row === undefined ? (
+				<Text className={styles.note}>{t("empty")}</Text>
+			) : (
+				<Held prefix={PREFIX[level]} session={session} thing={row.thing as ListId} />
+			)}
 		</section>
 	);
 }
 
-function Held({ session, thing }: { readonly session: WorkspaceId; readonly thing: ListId }) {
+function Held({
+	session,
+	thing,
+	prefix,
+}: {
+	readonly session: WorkspaceId;
+	readonly thing: ListId;
+	readonly prefix: string;
+}) {
 	const { t } = useMessages(messages);
 	const hold = useThing(ListKind, session, thing, TASKS);
 	if (hold.kind === "loading") return <Text className={styles.note}>{t("loading")}</Text>;
 	if (hold.kind === "failed") return <ErrorLine text={hold.error} />;
 	if (hold.kind !== "ready") return <NotAvailable />;
-	return <TaskList held={hold.held} />;
-}
-
-function NoList({ place }: { readonly place: WorkspaceId }) {
-	const { t } = useMessages(messages);
-	const hold = useWorkspace(place, MAKES);
-	const makeIn = useMakeIn();
-	const action = useAction();
-	const may = hold.kind === "ready" && mayMake(hold.held.data.makes, ListKind);
-	return (
-		<>
-			<Text className={styles.note}>{t("empty")}</Text>
-			<ErrorLine text={action.error} />
-			{may && (
-				<AddRow
-					add={async (first) =>
-						(await action.run((ctx) => makeIn(place, ListKind, { name: "Tasks", input: { first } }, ctx)))
-							.kind === "done"
-					}
-				/>
-			)}
-		</>
-	);
+	return <TaskList held={hold.held} prefix={prefix} />;
 }

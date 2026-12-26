@@ -4,8 +4,7 @@ import {
 	arr,
 	type Ctx,
 	defineFacet,
-	Locate,
-	NOT_ASKED,
+	invalid,
 	obj,
 	oneOf,
 	opt,
@@ -13,29 +12,33 @@ import {
 	type SessionId,
 	str,
 	ThingsList,
-	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { chord } from "@earendil-works/pi-roam/v1/worker";
+import { answered, defineTool, getThingWith, thingTools } from "@earendil-works/pi-roam/v1/worker/harness";
 import {
-	answered,
-	defineTool,
-	getThingWith,
-	makeAsAgents,
-	type SessionObjects,
-	thingTools,
-} from "@earendil-works/pi-roam/v1/worker/harness";
-import { ListId, ListKind, Notes, Status, Task, TaskId, Title } from "./contract.ts";
+	LEVELS,
+	Level,
+	type ListId,
+	ListKind,
+	Notes,
+	Places,
+	PREFIX,
+	Status,
+	Task,
+	TaskId,
+	Title,
+} from "./contract.ts";
+import { messages } from "./messages.ts";
 
-const Level = oneOf("session", "project", "global");
-const LIST_FROM = "`list` and `task` from the `tasks` tool";
+const REFERENCES = "`#3` is task 3 of this session, `&3` of its project, `!3` of the global list";
 
 export default defineFacet((_host, self) => {
 	thingTools(self, ListKind, {
-		description: "Task lists shared with people, at three levels: this session, its project, and global.",
+		description: `Tasks for agents to track and pick up; people read them. ${REFERENCES}.`,
 		instructions:
 			"Put work to remember beyond this conversation on the list of the level it belongs to. " +
-			"Set a task you work on to `doing`, and to `done` when it is finished.",
-		tools: ({ here }) => [tasks(), add(here), update()],
+			"Set a task you work on to `doing`, and to `done` when it is finished. Refer to tasks by their ids.",
+		tools: () => [tasks(), add(), update()],
 	});
 });
 
@@ -59,34 +62,31 @@ async function lists(ctx: Ctx<PiRoamPrincipal>) {
 		}));
 }
 
-/** The workspace a level's list lives in. */
-async function placeOf(level: "project" | "global", ctx: Ctx<PiRoamPrincipal>): Promise<WorkspaceId> {
-	const { located } = await ctx.get(Locate, { ...NOT_ASKED, workspace: sessionOfCall(ctx) });
-	const path = located.value.kind === "ready" ? located.value.path : [];
-	const row = level === "global" ? path[0] : path.length > 2 ? path.at(-2) : undefined;
-	if (row === undefined) throw new Error(`This session has no ${level} level.`);
-	return row.workspace;
+async function listOf(level: Level, ctx: Ctx<PiRoamPrincipal>): Promise<ListId | undefined> {
+	return (await lists(ctx)).findLast((each) => each.level === level)?.list;
 }
 
 function tasks() {
 	return defineTool({
 		name: "tasks",
 		description:
-			"Reads the task lists of your session, its project and global. A level with no list yet is left out. " +
+			`Reads the tasks of your session, its project and global (ids: ${REFERENCES}). ` +
 			"Done tasks are left out unless `done` is `yes`.",
 		parameters: obj({ done: opt(oneOf("yes", "no")) }),
-		structuredOutputSchema: obj({ lists: arr(obj({ list: ListId, level: Level, tasks: arr(Task) })) }),
+		structuredOutputSchema: obj({ tasks: arr(Task) }),
 		replay: "safe",
 		execute: async ({ done }, _api, context) =>
 			answered({
-				lists: await chord(async (ctx) => {
-					const all = [];
-					for (const each of await lists(ctx)) {
-						const ref = await getThingWith(ListKind, each.list, "read", ctx);
+				tasks: await chord(async (ctx) => {
+					const all: Task[] = [];
+					for (const { list, level } of await lists(ctx)) {
+						const ref = await getThingWith(ListKind, list, "read", ctx);
 						const watched = await ref.tasks.watch(ctx);
 						const held = watched.value;
 						await watched.stop();
-						all.push({ ...each, tasks: held.filter((task) => done === "yes" || task.status !== "done") });
+						for (const task of held)
+							if (done === "yes" || task.status !== "done")
+								all.push({ ...task, id: `${PREFIX[level]}${task.id}` });
 					}
 					return all;
 				}, context),
@@ -94,38 +94,46 @@ function tasks() {
 	});
 }
 
-function add(here: SessionObjects["here"]) {
+function add() {
 	return defineTool({
 		name: "add",
 		description:
-			"Adds a task to the list of `level`: your session, its project (every session there sees it) or global. " +
-			"Answers `{ list, task }`. A project or global level with no list yet needs a person to add its first " +
-			"task in the Tasks pane.",
+			"Adds a task at `level`: your session, its project (every session there sees it) or global. " +
+			"Answers `{ id }`.",
 		parameters: obj({ level: Level, title: Title, notes: opt(Notes) }),
-		structuredOutputSchema: obj({ list: ListId, task: TaskId }),
+		structuredOutputSchema: obj({ id: str() }),
 		execute: async ({ level, ...task }, _api, context) =>
-			answered(
-				await chord(async (ctx) => {
-					let list = (await lists(ctx)).findLast((each) => each.level === level)?.list;
+			answered({
+				id: await chord(async (ctx) => {
+					let list = await listOf(level, ctx);
 					if (list === undefined) {
-						const at = level === "session" ? undefined : await placeOf(level, ctx);
-						list = await makeAsAgents(here, at, ListKind, { name: "Tasks", input: {} }, ctx);
+						const places = await ctx.get(Places, { workspace: sessionOfCall(ctx) });
+						list = (await places.ensure({ level }, ctx)).list;
 					}
 					const ref = await getThingWith(ListKind, list, "write", ctx);
-					return { list, task: await ref.add(task, ctx) };
+					return `${PREFIX[level]}${await ref.add(task, ctx)}`;
 				}, context),
-			),
+			}),
 	});
 }
 
 function update() {
 	return defineTool({
 		name: "update",
-		description: `Changes a task's \`status\`, \`title\` or \`notes\` (${LIST_FROM}); what is left out stays.`,
-		parameters: obj({ list: ListId, task: str(), title: opt(Title), notes: opt(Notes), status: opt(Status) }),
+		description:
+			`Changes the \`status\`, \`title\` or \`notes\` of a task by its \`id\` (${REFERENCES}); ` +
+			"what is left out stays.",
+		parameters: obj({ id: TaskId, title: opt(Title), notes: opt(Notes), status: opt(Status) }),
 		structuredOutputSchema: obj({}),
-		execute: async ({ list, ...change }, _api, context) => {
-			await chord(async (ctx) => (await getThingWith(ListKind, list, "write", ctx)).update(change, ctx), context);
+		execute: async ({ id, ...change }, _api, context) => {
+			await chord(async (ctx) => {
+				const level = LEVELS.find((each) => id.startsWith(PREFIX[each]));
+				const list = level === undefined ? undefined : await listOf(level, ctx);
+				if (list === undefined)
+					throw invalid("args", `pi-tasks: no task ${id} here`, { message: messages.message("noTask") });
+				const ref = await getThingWith(ListKind, list, "write", ctx);
+				await ref.update({ task: id.slice(1), ...change }, ctx);
+			}, context);
 			return answered({});
 		},
 	});

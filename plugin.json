@@ -1,9 +1,9 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "pi-tasks",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"title": "Tasks",
-	"description": "Task lists at three levels (session, project, global), shared by people and agents.",
+	"description": "Task lists at three levels (session, project, global), created and managed by agents.",
 	"icon": "task_alt",
 	"requires": ["pi.coding", "pi.harness", "pi.sessions"]
 }

@@ -1,4 +1,4 @@
-// A list on a kind server: Write adds and changes, only Delete tasks removes, a Viewer only reads.
+// A list on a kind server, as people hold it: they read and delete, never add or change.
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -16,17 +16,15 @@ beforeEach(async () => {
 });
 afterEach(() => k.close());
 
-it("adds, changes and removes a task for a Participant", async () => {
+it("lets a person delete, never add or change", async () => {
 	const ann = await k.person("Ann");
 	const list = await k.thingIn(k.pi);
-	await k.role(k.pi, list, { kind: "person", person: ann.person }, "participant");
+	await k.role(k.pi, list, { kind: "person", person: ann.person }, "admin");
 	await k.holding(ann, k.pi, list, async (ref, ctx) => {
-		const task = await ref.add!({ title: "Ship it" }, ctx);
-		await ref.update!({ task, status: "done" }, ctx);
-		await until(ref.tasks!, (tasks) => tasks[0]?.status === "done", within("the change", ctx));
-		await ref.remove!({ task }, ctx);
-		await until(ref.tasks!, (tasks) => tasks.length === 0, within("the removal", ctx));
-		await assert.rejects(ref.update!({ task, status: "todo" }, ctx));
+		assert.equal(ref.add, undefined);
+		assert.equal(ref.update, undefined);
+		await until(ref.tasks!, (tasks) => tasks.length === 0, within("the tasks", ctx));
+		await assert.rejects(ref.remove!({ task: "1" }, ctx));
 	});
 });
 
@@ -35,7 +33,6 @@ it("lets a Viewer only read", async () => {
 	const list = await k.thingIn(k.pi);
 	await k.role(k.pi, list, { kind: "person", person: ann.person }, "viewer");
 	await k.holding(ann, k.pi, list, async (ref, ctx) => {
-		assert.equal(ref.add, undefined);
 		assert.equal(ref.remove, undefined);
 		await until(ref.tasks!, (tasks) => tasks.length === 0, within("the tasks", ctx));
 	});

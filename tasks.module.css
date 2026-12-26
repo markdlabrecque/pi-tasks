@@ -40,8 +40,6 @@
 	border-block-end: 1px solid color-mix(in srgb, currentColor 12%, transparent);
 }
 
-.status,
-.input,
 .remove,
 .toggle {
 	border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
@@ -51,9 +49,16 @@
 	font: inherit;
 }
 
+.id {
+	flex: none;
+	font-variant-numeric: tabular-nums;
+	opacity: 0.65;
+}
+
 .status {
 	flex: none;
-	font-size: 0.85em;
+	font-size: 0.8em;
+	opacity: 0.75;
 }
 
 .text {
@@ -89,15 +94,4 @@
 	align-self: flex-start;
 	border-color: transparent;
 	text-decoration: underline;
-}
-
-.add {
-	display: flex;
-	gap: var(--semantic-dimension-space-gap-small);
-}
-
-.input {
-	flex: 1 1 0;
-	min-inline-size: 0;
-	padding: 0.3rem 0.5rem;
 }
