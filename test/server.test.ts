@@ -1,4 +1,4 @@
-// A list on a kind server, as people hold it: they read and delete, never add or change.
+// A list on a kind server, as people hold it: they only read.
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -16,24 +16,13 @@ beforeEach(async () => {
 });
 afterEach(() => k.close());
 
-it("lets a person delete, never add or change", async () => {
+it("gives a person nothing to change a task with, Admin or not", async () => {
 	const ann = await k.person("Ann");
 	const list = await k.thingIn(k.pi);
 	await k.role(k.pi, list, { kind: "person", person: ann.person }, "admin");
 	await k.holding(ann, k.pi, list, async (ref, ctx) => {
 		assert.equal(ref.add, undefined);
 		assert.equal(ref.update, undefined);
-		await until(ref.tasks!, (tasks) => tasks.length === 0, within("the tasks", ctx));
-		await assert.rejects(ref.remove!({ task: "1" }, ctx));
-	});
-});
-
-it("lets a Viewer only read", async () => {
-	const ann = await k.person("Ann");
-	const list = await k.thingIn(k.pi);
-	await k.role(k.pi, list, { kind: "person", person: ann.person }, "viewer");
-	await k.holding(ann, k.pi, list, async (ref, ctx) => {
-		assert.equal(ref.remove, undefined);
 		await until(ref.tasks!, (tasks) => tasks.length === 0, within("the tasks", ctx));
 	});
 });

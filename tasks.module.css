@@ -40,7 +40,6 @@
 	border-block-end: 1px solid color-mix(in srgb, currentColor 12%, transparent);
 }
 
-.remove,
 .toggle {
 	border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
 	border-radius: 0.4rem;
@@ -80,17 +79,8 @@
 	white-space: pre-wrap;
 }
 
-.remove,
 .toggle {
 	cursor: pointer;
-}
-
-.remove {
-	flex: none;
-	border-color: transparent;
-}
-
-.toggle {
 	align-self: flex-start;
 	border-color: transparent;
 	text-decoration: underline;

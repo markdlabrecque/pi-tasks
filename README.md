@@ -10,7 +10,7 @@ Task lists for [Pi Roam](https://github.com/earendil-works/pi) at three levels, 
 
 Agents create and manage tasks; people follow them. The **Tasks** item in the sidebar (also on the **+** after a
 pane's tabs) opens a session's Tasks pane, one section per level, showing each task's id, title and status (To do, Doing
-or Done). People can delete a task with ×, not add or change one.
+or Done). People can't add, change, close or delete one.
 
 Each task has a number in its list, never reused, written after its level's prefix, so you can say "pick up &2":
 
@@ -28,7 +28,7 @@ A session's agents get three tools, behind code mode:
 - `pi_tasks__list__add`: adds a task at a level
 - `pi_tasks__list__update`: changes a task's status, title or notes, by its id
 
-Agents never delete tasks.
+Nothing deletes a single task; `done` closes one.
 
 ## Install
 

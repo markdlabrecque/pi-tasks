@@ -3,7 +3,6 @@
 import {
 	allow,
 	arr,
-	type Ctx,
 	constant,
 	defineFacet,
 	deny,
@@ -13,7 +12,6 @@ import {
 	type MessageData,
 	NOT_ASKED,
 	obj,
-	type PiRoamPrincipal,
 	type Static,
 } from "@earendil-works/pi-roam/v1";
 import { callerOfPrincipal, makeThing, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
@@ -43,11 +41,6 @@ export default defineFacet((host) => {
 		values: [Tasks],
 		implement: ({ thing, self }) => {
 			const stored = Tasks.at(self, thing);
-			const change = (task: string, to: (held: Task) => Task | null, ctx: Ctx<PiRoamPrincipal>) =>
-				stored.update(({ last, tasks }) => {
-					if (!tasks.some((each) => each.id === task)) throw refused(messages.message("noTask"));
-					return { last, tasks: tasks.flatMap((each) => (each.id === task ? (to(each) ?? []) : each)) };
-				}, ctx);
 			return {
 				tasks: () => self.derive([stored.value], ([value]) => value.tasks),
 				add: async ({ title, notes = "" }, ctx) => {
@@ -61,8 +54,11 @@ export default defineFacet((host) => {
 					return id;
 				},
 				update: ({ task, ...given }, ctx) =>
-					change(task, (held) => ({ ...held, ...given, updated: Date.now() }), ctx),
-				remove: ({ task }, ctx) => change(task, () => null, ctx),
+					stored.update(({ last, tasks }) => {
+						if (!tasks.some((each) => each.id === task)) throw refused(messages.message("noTask"));
+						const to = (held: Task) => ({ ...held, ...given, updated: Date.now() });
+						return { last, tasks: tasks.map((each) => (each.id === task ? to(each) : each)) };
+					}, ctx),
 			};
 		},
 	});

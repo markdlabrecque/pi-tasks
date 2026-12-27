@@ -46,7 +46,6 @@ it("shows each level, Global's tasks under Global", async () => {
 					tasks: () => tasks.watch(self),
 					add: async () => "2",
 					update: async () => null,
-					remove: async () => null,
 				})),
 			],
 			builtIns: ["things"],
@@ -65,5 +64,6 @@ it("shows each level, Global's tasks under Global", async () => {
 	assert.match(within("This session"), /No tasks yet/);
 	assert.equal(page.screen.queryAllByRole("textbox").length, 0);
 	assert.equal(page.screen.queryAllByRole("combobox").length, 0);
+	assert.equal(page.screen.queryAllByRole("button").length, 0);
 	assert.deepEqual(page.errors, []);
 });
