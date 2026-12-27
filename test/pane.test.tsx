@@ -46,6 +46,7 @@ it("shows each level, Global's tasks under Global", async () => {
 					tasks: () => tasks.watch(self),
 					add: async () => "2",
 					update: async () => null,
+					remove: async () => null,
 				})),
 			],
 			builtIns: ["things"],

@@ -36,6 +36,10 @@ const Tasks = piTasksPlugin.thingValue(ListKind, "tasks", {
 
 const refused = (message: MessageData) => invalid("args", `pi-tasks: ${message.key}`, { message });
 
+function found(tasks: readonly Task[], task: string): void {
+	if (!tasks.some((each) => each.id === task)) throw refused(messages.message("noTask"));
+}
+
 export default defineFacet((host) => {
 	thingServer(host, ListKind, {
 		values: [Tasks],
@@ -55,9 +59,14 @@ export default defineFacet((host) => {
 				},
 				update: ({ task, ...given }, ctx) =>
 					stored.update(({ last, tasks }) => {
-						if (!tasks.some((each) => each.id === task)) throw refused(messages.message("noTask"));
+						found(tasks, task);
 						const to = (held: Task) => ({ ...held, ...given, updated: Date.now() });
 						return { last, tasks: tasks.map((each) => (each.id === task ? to(each) : each)) };
+					}, ctx),
+				remove: ({ task }, ctx) =>
+					stored.update(({ last, tasks }) => {
+						found(tasks, task);
+						return { last, tasks: tasks.filter((each) => each.id !== task) };
 					}, ctx),
 			};
 		},

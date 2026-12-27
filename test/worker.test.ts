@@ -44,6 +44,7 @@ it("adds at session and global, numbers them, and changes one by its id", async 
 		await tools.pi_tasks__list__update({ id: "%2", status: "done" });
 		await tools.pi_tasks__list__update({ id: "^1", status: "doing" });
 		const project = await add("project", "x").then(() => "added", (e) => String(e));
+		await tools.pi_tasks__list__delete({ id: "%1" });
 		const { tasks } = await tools.pi_tasks__list__tasks({ done: "yes" });
 		return { ids, project, tasks: tasks.map((t) => [t.id, t.title, t.status]) };
 	`;
@@ -57,7 +58,6 @@ it("adds at session and global, numbers them, and changes one by its id", async 
 	assert.deepEqual(answer.ids, ["%1", "%2", "^1"], text);
 	assert.deepEqual(answer.tasks, [
 		["^1", "c", "doing"],
-		["%1", "a", "todo"],
 		["%2", "b", "done"],
 	]);
 	// The test's session is in no project.

@@ -23,6 +23,7 @@ it("gives a person nothing to change a task with, Admin or not", async () => {
 	await k.holding(ann, k.pi, list, async (ref, ctx) => {
 		assert.equal(ref.add, undefined);
 		assert.equal(ref.update, undefined);
+		assert.equal(ref.remove, undefined);
 		await until(ref.tasks!, (tasks) => tasks.length === 0, within("the tasks", ctx));
 	});
 });

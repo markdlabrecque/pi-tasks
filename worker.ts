@@ -1,5 +1,5 @@
 // The agents' tools: read the task lists in effect in the session (its own, its project's, Global's), add a task at
-// one of those levels, change one. Agents never delete.
+// one of those levels, change or delete one.
 import {
 	arr,
 	type Ctx,
@@ -38,7 +38,7 @@ export default defineFacet((_host, self) => {
 		instructions:
 			"Put work to remember beyond this conversation on the list of the level it belongs to. " +
 			"Set a task you work on to `doing`, and to `done` when it is finished. Refer to tasks by their ids.",
-		tools: () => [tasks(), add(), update()],
+		tools: () => [tasks(), add(), update(), remove()],
 	});
 });
 
@@ -127,12 +127,36 @@ function update() {
 		structuredOutputSchema: obj({}),
 		execute: async ({ id, ...change }, _api, context) => {
 			await chord(async (ctx) => {
-				const level = LEVELS.find((each) => id.startsWith(PREFIX[each]));
-				const list = level === undefined ? undefined : await listOf(level, ctx);
-				if (list === undefined)
-					throw invalid("args", `pi-tasks: no task ${id} here`, { message: messages.message("noTask") });
+				const { list, task } = await find(id, ctx);
 				const ref = await getThingWith(ListKind, list, "write", ctx);
-				await ref.update({ task: id.slice(1), ...change }, ctx);
+				await ref.update({ task, ...change }, ctx);
+			}, context);
+			return answered({});
+		},
+	});
+}
+
+/** The list and number a task's id (`&2`) names, seen from the calling session. */
+async function find(id: string, ctx: Ctx<PiRoamPrincipal>): Promise<{ list: ListId; task: string }> {
+	const level = LEVELS.find((each) => id.startsWith(PREFIX[each]));
+	const list = level === undefined ? undefined : await listOf(level, ctx);
+	if (list === undefined)
+		throw invalid("args", `pi-tasks: no task ${id} here`, { message: messages.message("noTask") });
+	return { list, task: id.slice(1) };
+}
+
+function remove() {
+	return defineTool({
+		name: "delete",
+		description:
+			`Deletes a task by its \`id\` (${REFERENCES}) for good; its number is not used again. ` +
+			"A finished task is set to `done` with `update` instead: delete only when asked to, or for a task added by mistake.",
+		parameters: obj({ id: TaskId }),
+		structuredOutputSchema: obj({}),
+		execute: async ({ id }, _api, context) => {
+			await chord(async (ctx) => {
+				const { list, task } = await find(id, ctx);
+				await (await getThingWith(ListKind, list, "delete", ctx)).remove({ task }, ctx);
 			}, context);
 			return answered({});
 		},

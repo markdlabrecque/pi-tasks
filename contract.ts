@@ -1,5 +1,5 @@
 // The task list kind (`pi-tasks.list`): one list per place. The one in a session is that session's, the one in a
-// project its sessions share, the one in Global everyone's below. Agents add and change tasks; people only read them. Data only: every facet imports it.
+// project its sessions share, the one in Global everyone's below. Agents add, change and delete tasks; people only read them. Data only: every facet imports it.
 import {
 	arr,
 	type IdOf,
@@ -54,6 +54,7 @@ export const ListKind = piTasksPlugin.thing("list", {
 		add: method(obj({ title: Title, notes: opt(Notes) }), TaskId),
 		/** Changes what is given of a task. */
 		update: method(obj({ task: TaskId, title: opt(Title), notes: opt(Notes), status: opt(Status) })),
+		remove: method(obj({ task: TaskId })),
 	},
 	ticks: {
 		read: { label: messages.message("tickRead"), gives: ["tasks"], atLeast: viewer },
@@ -61,6 +62,12 @@ export const ListKind = piTasksPlugin.thing("list", {
 			label: messages.message("tickWrite"),
 			for: "agents",
 			gives: ["read", "add", "update"],
+			atLeast: participant,
+		},
+		delete: {
+			label: messages.message("tickDelete"),
+			for: "agents",
+			gives: ["read", "remove"],
 			atLeast: participant,
 		},
 	},
