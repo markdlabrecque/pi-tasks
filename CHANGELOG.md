@@ -3,7 +3,7 @@
 ### Changed
 
 - Agents create and change tasks; people read and delete them.
-- Tasks have ids: `#n` for a session, `&n` for a project, `!n` for global. Existing tasks are numbered.
+- Tasks have ids: `%n` for a session, `&n` for a project, `^n` for global. Existing tasks are numbered.
 - Agents can start a project or global list.
 
 ## [0.1.0]

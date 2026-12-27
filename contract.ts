@@ -25,8 +25,8 @@ export const TASKS_MAX = 500;
 export const LEVELS = ["session", "project", "global"] as const;
 export const Level = oneOf(...LEVELS);
 export type Level = Static<typeof Level>;
-/** What a task's number is written after, by its list's level: `#3`, `&2`, `!1`. */
-export const PREFIX: Readonly<Record<Level, string>> = { session: "#", project: "&", global: "!" };
+/** What a task's number is written after, by its list's level: `%3`, `&2`, `^1`. */
+export const PREFIX: Readonly<Record<Level, string>> = { session: "%", project: "&", global: "^" };
 
 export const Title = str({ min: 1, max: 300 });
 export const Notes = str({ max: 2000 });

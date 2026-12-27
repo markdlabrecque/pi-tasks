@@ -60,7 +60,7 @@ it("shows each level, Global's tasks under Global", async () => {
 	);
 	await page.screen.findByText("Renew the domain");
 	const within = (name: string) => page.screen.getByRole("region", { name }).textContent ?? "";
-	assert.match(within("Global"), /!1Renew the domain/);
+	assert.match(within("Global"), /\^1Renew the domain/);
 	assert.match(within("Project: Website"), /No tasks yet/);
 	assert.match(within("This session"), /No tasks yet/);
 	assert.equal(page.screen.queryAllByRole("textbox").length, 0);

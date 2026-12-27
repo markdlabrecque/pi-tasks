@@ -16,9 +16,9 @@ Each task has a number in its list, never reused, written after its level's pref
 
 | Id | Task |
 | --- | --- |
-| `#3` | task 3 of this session |
+| `%3` | task 3 of this session |
 | `&3` | task 3 of the project |
-| `!3` | task 3 of the global list |
+| `^3` | task 3 of the global list |
 
 ## Agents
 

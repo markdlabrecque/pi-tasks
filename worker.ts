@@ -30,7 +30,7 @@ import {
 } from "./contract.ts";
 import { messages } from "./messages.ts";
 
-const REFERENCES = "`#3` is task 3 of this session, `&3` of its project, `!3` of the global list";
+const REFERENCES = "`%3` is task 3 of this session, `&3` of its project, `^3` of the global list";
 
 export default defineFacet((_host, self) => {
 	thingTools(self, ListKind, {
