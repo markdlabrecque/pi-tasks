@@ -41,7 +41,7 @@ it("adds at session and global, numbers them, and changes one by its id", async 
 	const code = `
 		const add = (level, title) => tools.pi_tasks__list__add({ level, title });
 		const ids = [await add("session", "a"), await add("session", "b"), await add("global", "c")].map((t) => t.id);
-		await tools.pi_tasks__list__update({ id: "%2", status: "done" });
+		await tools.pi_tasks__list__complete({ id: "%2" });
 		await tools.pi_tasks__list__update({ id: "^1", status: "doing" });
 		const project = await add("project", "x").then(() => "added", (e) => String(e));
 		await tools.pi_tasks__list__delete({ id: "%1" });

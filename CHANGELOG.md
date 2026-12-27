@@ -3,7 +3,7 @@
 ### Changed
 
 - Agents create and change tasks; people only read them.
-- Agents can delete a task.
+- Agents complete a finished task with its own tool, and can delete one that should not be there.
 - Tasks have ids: `%n` for a session, `&n` for a project, `^n` for global. Existing tasks are numbered.
 - Agents can start a project or global list.
 

@@ -22,14 +22,15 @@ Each task has a number in its list, never reused, written after its level's pref
 
 ## Agents
 
-A session's agents get four tools, behind code mode:
+A session's agents get five tools, behind code mode:
 
 - `pi_tasks__list__tasks`: the open tasks of the session, project and global lists
 - `pi_tasks__list__add`: adds a task at a level
 - `pi_tasks__list__update`: changes a task's status, title or notes, by its id
+- `pi_tasks__list__complete`: closes a finished task, keeping it on record
 - `pi_tasks__list__delete`: deletes a task for good, by its id
 
-`done` closes a task; delete is for one that should not be there.
+Completing closes a task; delete is for one that should not be there.
 
 ## Install
 
