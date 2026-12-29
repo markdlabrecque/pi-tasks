@@ -1,5 +1,5 @@
-// What a person sees of a session's task: the card in the transcript where it started, and the line by the composer
-// while it runs. Both follow it live and tick its clocks.
+// What a person sees of a session's task. While it runs, its card is pinned under the composer, foldable to one line;
+// once over, the card stands in the transcript where it started. Both follow it live and tick its clocks.
 import type { SessionId } from "@earendil-works/pi-roam/v1";
 import type { MentionWhere } from "@earendil-works/pi-roam/v1/mentions";
 import { useMessages, useThing, useThings } from "@earendil-works/pi-roam/v1/web";
@@ -66,16 +66,22 @@ export function ChecklistCard({ session, task }: { readonly session: SessionId; 
 		<WithRuns session={session}>
 			{(runs) => {
 				const run = runs.find((each) => each.id === task);
-				return run === undefined ? null : <Card run={run} />;
+				if (run === undefined) return null;
+				return run.status === "running" ? <Pinned title={run.title} /> : <Card run={run} />;
 			}}
 		</WithRuns>
 	);
 }
 
+/** Where a running task started: its card is at the composer. */
+function Pinned({ title }: { readonly title: string }) {
+	const { t } = useMessages(messages);
+	return <p className={styles.note}>{t("pinned", title)}</p>;
+}
+
 function Card({ run }: { readonly run: Run }) {
 	const { t } = useMessages(messages);
-	const running = run.status === "running";
-	const now = useNow(running);
+	const now = useNow(false);
 	return (
 		<section aria-label={run.title} className={styles.card}>
 			<header className={styles.head}>
@@ -83,13 +89,19 @@ function Card({ run }: { readonly run: Run }) {
 				{run.status === "stopped" && <span className={styles.note}>{t("stopped")}</span>}
 				<span className={styles.time}>{duration((run.ended || now) - run.started)}</span>
 			</header>
-			<ul className={styles.list}>
-				{run.steps.map((step, i) => (
-					// biome-ignore lint/suspicious/noArrayIndexKey: steps are only appended, so a step keeps its place.
-					<Line key={i} now={run.ended || now} over={!running} step={step} />
-				))}
-			</ul>
+			<Steps now={run.ended || now} run={run} />
 		</section>
+	);
+}
+
+function Steps({ run, now }: { readonly run: Run; readonly now: number }) {
+	return (
+		<ul className={styles.list}>
+			{run.steps.map((step, i) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: steps are only appended, so a step keeps its place.
+				<Line key={i} now={now} over={run.status !== "running"} step={step} />
+			))}
+		</ul>
 	);
 }
 
@@ -113,32 +125,38 @@ function Line({ step, now, over }: { readonly step: Step; readonly now: number; 
 	);
 }
 
-/** By the composer: the running task's time and the steps under way. */
-export function RunningLine({ where }: { readonly where: MentionWhere }) {
+/** Under the composer: the running task's card. */
+export function RunningCard({ where }: { readonly where: MentionWhere }) {
 	const { session } = where;
 	if (session === undefined) return null;
 	return (
 		<WithRuns session={session}>
 			{(runs) => {
 				const run = runs.at(-1);
-				return run?.status === "running" ? <Running run={run} /> : null;
+				return run?.status === "running" ? <Running key={run.id} run={run} /> : null;
 			}}
 		</WithRuns>
 	);
 }
 
+/** Open: every step. Folded: the time, the steps done and those under way. */
 function Running({ run }: { readonly run: Run }) {
 	const { t } = useMessages(messages);
 	const now = useNow(true);
+	const [open, setOpen] = useState(true);
 	const done = run.steps.filter((step) => step.status === "done").length;
 	const doing = run.steps
 		.filter((step) => step.status === "doing")
 		.map((step) => (step.total > 0 ? `${step.count}/${step.total} ${step.title}` : step.title));
 	return (
-		<output aria-label={run.title} className={styles.running}>
-			<span className={styles.time}>{duration(now - run.started)}</span>
-			<span className={styles.note}>{t("steps", done, run.steps.length)}</span>
-			<span className={styles.doing}>{doing.join(" · ")}</span>
-		</output>
+		<section aria-label={run.title} className={styles.pinned}>
+			<button aria-expanded={open} className={styles.fold} onClick={() => setOpen(!open)} type="button">
+				<span aria-hidden="true">{open ? "▾" : "▸"}</span>
+				<span className={styles.heading}>{open ? run.title : doing.join(" · ")}</span>
+				<span className={styles.note}>{t("steps", done, run.steps.length)}</span>
+				<span className={styles.time}>{duration(now - run.started)}</span>
+			</button>
+			{open && <Steps now={now} run={run} />}
+		</section>
 	);
 }

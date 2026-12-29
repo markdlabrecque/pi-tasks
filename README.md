@@ -3,9 +3,11 @@
 A [Pi Roam](https://github.com/earendil-works/pi) plugin that shows a live checklist for any task an agent does in
 several steps.
 
-- **In the transcript**, where the task started: each step with a tick, its running time and, for work that repeats, a
-  counter such as `1/15 run 1`. It stays there as a record.
-- **By the composer**, while the task runs: the total time, how many steps are done and the steps under way.
+- **At the message box**, while the task runs: the whole checklist, pinned under it, foldable to one line.
+- **In the transcript**, once the task is over, where it started.
+
+The checklist shows each step with a tick, its running time and, for work that repeats, a
+  counter such as `1/15 run 1`.
 
 The clock runs from the start of a task until its last step is done or the agent stops it, also while the agent waits.
 

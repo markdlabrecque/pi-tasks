@@ -86,15 +86,36 @@
 	text-decoration: line-through;
 }
 
-.running {
+.pinned {
+	display: flex;
+	flex-direction: column;
+	inline-size: 100%;
+	min-inline-size: 0;
+	padding: 0.4rem 1rem;
+	border-radius: 1rem;
+	background: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.pinned .list {
+	max-block-size: 35vh;
+	overflow-y: auto;
+}
+
+.fold {
 	display: flex;
 	align-items: baseline;
 	gap: 0.6rem;
 	min-inline-size: 0;
-	font-size: 0.85em;
+	padding: 0.25rem 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	cursor: pointer;
+	font: inherit;
+	text-align: start;
 }
 
-.doing {
+.fold .heading {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
