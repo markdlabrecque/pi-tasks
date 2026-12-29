@@ -2,6 +2,7 @@
 import {
 	type Ctx,
 	defineFacet,
+	type JsonObject,
 	obj,
 	opt,
 	type PiRoamPrincipal,
@@ -72,7 +73,7 @@ function start(here: SessionObjects["here"]) {
 		structuredOutputSchema: obj({ task: RunId }),
 		scope: "main",
 		// A script's call keeps no output on the page, only its subject: the card finds its task by it.
-		subject: (_args, outcome) => {
+		subject: (_args, outcome): JsonObject => {
 			const answer = outcome?.structuredOutput;
 			const task = answer && typeof answer === "object" && !Array.isArray(answer) ? answer.task : undefined;
 			return typeof task === "string" ? { task } : {};
