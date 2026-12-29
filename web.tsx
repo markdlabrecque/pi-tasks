@@ -19,16 +19,17 @@ export default defineFacet((_host, self) => {
 });
 
 function StartedItem({ call }: { readonly call: ItemCall }) {
-	const task = taskOf(call.output);
+	const task = taskOf(call);
 	return task === undefined ? null : <ChecklistCard session={call.session} task={task} />;
 }
 
-/** The task's id in the start tool's answer, its JSON text. */
-export function taskOf(output: string | undefined): string | undefined {
+/** The task's id: a script's call keeps it as its subject, the model's own call in its answer's JSON text. */
+export function taskOf(call: Pick<ItemCall, "subject" | "output">): string | undefined {
+	let id: unknown = call.subject?.task;
 	try {
-		const id: unknown = JSON.parse(output ?? "")?.task;
-		return typeof id === "string" ? id : undefined;
+		id ??= JSON.parse(call.output ?? "")?.task;
 	} catch {
 		return undefined;
 	}
+	return typeof id === "string" ? id : undefined;
 }

@@ -7,6 +7,7 @@ import { type PageStandIns, pageStandIns, standIn, standInValue } from "@earendi
 import { ChecklistCard, duration, RunningLine } from "../checklist.tsx";
 import { ChecklistKind, type Run } from "../contract.ts";
 import { started } from "../steps.ts";
+import { taskOf } from "../web.tsx";
 
 const pi = ids.workspace("pi");
 const session = ids.workspace("s1") as SessionId;
@@ -72,5 +73,8 @@ it("shows the running task in its card and by the composer, and drops the line w
 	await new Promise((resolve) => setTimeout(resolve, 50));
 	assert.ok(page.screen.queryByRole("status", { name: "Coding-bench" }) === null);
 	assert.equal(duration(3_723_000), "1:02:03");
+	// A settled script's call has its subject and no output.
+	assert.equal(taskOf({ subject: { task: "t" } }), "t");
+	assert.equal(taskOf({ output: '{"task":"t"}' }), "t");
 	assert.deepEqual(page.errors, []);
 });

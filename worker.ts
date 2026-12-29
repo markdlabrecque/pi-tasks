@@ -71,6 +71,12 @@ function start(here: SessionObjects["here"]) {
 		parameters: obj({ title: Title, steps: NewSteps }),
 		structuredOutputSchema: obj({ task: RunId }),
 		scope: "main",
+		// A script's call keeps no output on the page, only its subject: the card finds its task by it.
+		subject: (_args, outcome) => {
+			const answer = outcome?.structuredOutput;
+			const task = answer && typeof answer === "object" && !Array.isArray(answer) ? answer.task : undefined;
+			return typeof task === "string" ? { task } : {};
+		},
 		execute: async (args, _api, context) =>
 			answered({ task: (await onChecklist((ref, ctx) => ref.start(args, ctx), context, here)).id }),
 	});
