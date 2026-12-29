@@ -17,7 +17,7 @@ const list = ids.thing("list", ChecklistKind);
 let page: PageStandIns;
 afterEach(() => page.close(context));
 
-it("pins the running task under the composer, folds it, and moves it to the transcript when it ends", async () => {
+it("pins the running task above the composer, folds it, and moves it to the transcript when it ends", async () => {
 	const run: Run = started(
 		"t",
 		"Coding-bench",
@@ -63,18 +63,18 @@ it("pins the running task under the composer, folds it, and moves it to the tran
 	page.render(
 		<>
 			<ChecklistCard session={session} task="t" />
-			<RunningCard where={{ workspace: session, session }} />
+			<RunningCard session={session} />
 		</>,
 	);
 	const card = await page.screen.findByRole("region", { name: "Coding-bench" });
 	assert.match(card.textContent ?? "", /0\/2 steps1:0\d.*0\/15run 1.*0\/15run 2/);
-	await page.screen.findByText("Coding-bench: in progress, pinned at the message box");
+	await page.screen.findByText("Coding-bench: in progress, pinned above the message box");
 	await page.user.click(page.screen.getByRole("button", { expanded: true }));
 	assert.match(card.textContent ?? "", /0\/15 run 10\/2 steps/);
 	assert.ok(page.screen.queryByText("run 2") === null);
 	runs.set([{ ...run, status: "done", ended: Date.now() }]);
 	await waitFor(() =>
-		assert.ok(page.screen.queryByText("Coding-bench: in progress, pinned at the message box") === null),
+		assert.ok(page.screen.queryByText("Coding-bench: in progress, pinned above the message box") === null),
 	);
 	// The one card left is the transcript's.
 	assert.ok(page.screen.queryByRole("button", { expanded: false }) === null);

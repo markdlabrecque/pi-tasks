@@ -1,7 +1,6 @@
-// What a person sees of a session's task. While it runs, its card is pinned under the composer, foldable to one line;
+// What a person sees of a session's task. While it runs, its card is pinned above the composer, foldable to one line;
 // once over, the card stands in the transcript where it started. Both follow it live and tick its clocks.
 import type { SessionId } from "@earendil-works/pi-roam/v1";
-import type { MentionWhere } from "@earendil-works/pi-roam/v1/mentions";
 import { useMessages, useThing, useThings } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useState } from "react";
 import styles from "./checklist.module.css";
@@ -125,10 +124,8 @@ function Line({ step, now, over }: { readonly step: Step; readonly now: number; 
 	);
 }
 
-/** Under the composer: the running task's card. */
-export function RunningCard({ where }: { readonly where: MentionWhere }) {
-	const { session } = where;
-	if (session === undefined) return null;
+/** Above the composer: the running task's card. */
+export function RunningCard({ session }: { readonly session: SessionId }) {
 	return (
 		<WithRuns session={session}>
 			{(runs) => {

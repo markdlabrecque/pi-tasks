@@ -1,0 +1,28 @@
+/* Pi Roam's dock (`plugins/transcript/dock.module.css`): see `dock.tsx`. */
+.dock {
+	--dock-room: var(--semantic-dimension-space-padding-x-large);
+
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding-block-end: max(
+		calc(var(--dock-room) - var(--semantic-dimension-space-padding-small)),
+		var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))
+	);
+}
+
+@container (inline-size <= 42rem) {
+	@media (pointer: coarse) {
+		.dock {
+			--dock-room: var(--semantic-dimension-space-padding-xx-large);
+		}
+	}
+}
+
+/* Keyboard up on a touch device: the field stands on the keyboard. */
+@media (pointer: coarse) and (not (any-pointer: fine)) {
+	.dock:has([data-composer][data-keyboard-up] [data-composer-field]:focus-within) {
+		padding-block-end: 0;
+	}
+}

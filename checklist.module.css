@@ -89,7 +89,8 @@
 .pinned {
 	display: flex;
 	flex-direction: column;
-	inline-size: 100%;
+	/* In line with the composer field's edges. */
+	margin-inline: calc(-1 * var(--transcript-composer-hang-inset, 0px));
 	min-inline-size: 0;
 	padding: 0.4rem 1rem;
 	border-radius: 1rem;

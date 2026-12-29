@@ -1,11 +1,11 @@
-// The page: the checklist as the start call's card, the running card under the composer, and the kind's title.
+// The page: the checklist as the start call's card, the running card above the composer, and the kind's title.
 import { agentTool, defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { TaskAltIcon, thingPage } from "@earendil-works/pi-roam/v1/web";
-import { composerPart, type ItemCall, toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
-import { ChecklistCard, RunningCard } from "./checklist.tsx";
+import { Components, componentOf, TaskAltIcon, thingPage } from "@earendil-works/pi-roam/v1/web";
+import { type ItemCall, TranscriptDock, toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
+import { ChecklistCard } from "./checklist.tsx";
 import { ChecklistKind } from "./contract.ts";
+import { ChecklistDock } from "./dock.tsx";
 import { messages } from "./messages.ts";
-import { piTasksPlugin } from "./plugin.ts";
 
 export default defineFacet((_host, self) => {
 	thingPage(self, ChecklistKind, { title: messages.message("kindTitle"), icon: TaskAltIcon, views: [] });
@@ -14,7 +14,7 @@ export default defineFacet((_host, self) => {
 		standalone: true,
 		item: StartedItem,
 	});
-	composerPart(self, { slot: "below", part: piTasksPlugin.id("running"), component: RunningCard });
+	self.contribute(Components, [componentOf(TranscriptDock, ChecklistDock, { replaces: true })]);
 	self.contribute(Translations, messages.translations);
 });
 
