@@ -86,19 +86,21 @@ function Card({ run }: { readonly run: Run }) {
 			<ul className={styles.list}>
 				{run.steps.map((step, i) => (
 					// biome-ignore lint/suspicious/noArrayIndexKey: steps are only appended, so a step keeps its place.
-					<Line key={i} now={run.ended || now} step={step} />
+					<Line key={i} now={run.ended || now} over={!running} step={step} />
 				))}
 			</ul>
 		</section>
 	);
 }
 
-function Line({ step, now }: { readonly step: Step; readonly now: number }) {
+function Line({ step, now, over }: { readonly step: Step; readonly now: number; readonly over: boolean }) {
 	const { t } = useMessages(messages);
+	// Nothing is under way in a task that is over.
+	const status = over && step.status === "doing" ? "todo" : step.status;
 	return (
-		<li className={styles.step} data-status={step.status}>
-			<span aria-label={t(step.status)} className={styles.mark} role="img">
-				{step.status === "done" ? "✓" : ""}
+		<li className={styles.step} data-status={status}>
+			<span aria-label={t(status)} className={styles.mark} role="img">
+				{status === "done" ? "✓" : ""}
 			</span>
 			{step.total > 0 && (
 				<span className={styles.count}>
