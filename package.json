@@ -1,10 +1,9 @@
 {
 	"name": "pi-tasks",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"type": "module",
 	"exports": {
-		"./contract": "./contract.ts",
-		"./contract.web": "./contract.web.ts"
+		"./contract": "./contract.ts"
 	},
 	"engines": {
 		"node": ">=26.15.1"

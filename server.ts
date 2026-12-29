@@ -1,110 +1,71 @@
-// The server: a list's tasks, a value per list that the base stores, versions and retires with the list; and the one
-// maker of lists, one per place. The things layer admits a list's callers.
+// A session's checklist on the server: its tasks, a value that the base stores, versions and retires with it. The
+// things layer admits callers; nothing here checks one.
 import {
-	allow,
 	arr,
-	constant,
+	type Ctx,
 	defineFacet,
-	deny,
-	int,
 	invalid,
-	Locate,
 	type MessageData,
-	NOT_ASKED,
-	obj,
-	type Static,
+	type PiRoamPrincipal,
 } from "@earendil-works/pi-roam/v1";
-import { callerOfPrincipal, makeThing, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
-import { ListKind, Places, TASKS_MAX, Task } from "./contract.ts";
+import { thingServer } from "@earendil-works/pi-roam/v1/server";
+import { ChecklistKind, RUNS_MAX, Run, STEPS_MAX } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { piTasksPlugin } from "./plugin.ts";
+import { added, completed, progressed, started, stopped } from "./steps.ts";
 
-/** `last`: the highest number given out. */
-const Stored = obj({ last: int({ min: 0 }), tasks: arr(Task, { max: TASKS_MAX }) });
-type Stored = Static<typeof Stored>;
-
-const Tasks = piTasksPlugin.thingValue(ListKind, "tasks", {
-	version: 2,
-	schema: Stored,
-	empty: { last: 0, tasks: [] },
-	// Version 1 was the tasks alone, their ids random: numbered in their order.
-	migrate: (old): Stored => {
-		const tasks = (old as Task[]).map((task, i) => ({ ...task, id: String(i + 1) }));
-		return { last: tasks.length, tasks };
-	},
+const Runs = piTasksPlugin.thingValue(ChecklistKind, "runs", {
+	version: 1,
+	schema: arr(Run, { max: RUNS_MAX }),
+	empty: [],
 });
 
 const refused = (message: MessageData) => invalid("args", `pi-tasks: ${message.key}`, { message });
 
-function found(tasks: readonly Task[], task: string): void {
-	if (!tasks.some((each) => each.id === task)) throw refused(messages.message("noTask"));
-}
-
 export default defineFacet((host) => {
-	thingServer(host, ListKind, {
-		values: [Tasks],
+	thingServer(host, ChecklistKind, {
+		values: [Runs],
 		implement: ({ thing, self }) => {
-			const stored = Tasks.at(self, thing);
+			const runs = Runs.at(self, thing);
+			/** Replaces the running task with what `to` makes of it, and answers that. */
+			const change = async (to: (run: Run) => Run, ctx: Ctx<PiRoamPrincipal>): Promise<Run> => {
+				let answer: Run | undefined;
+				await runs.update((all) => {
+					const running = all.at(-1);
+					if (running?.status !== "running") throw refused(messages.message("noTask"));
+					const next = to(running);
+					// Copied while the transaction lives: what `fn` got is its draft, gone once it commits.
+					answer = JSON.parse(JSON.stringify(next)) as Run;
+					return [...all.slice(0, -1), next];
+				}, ctx);
+				return answer!;
+			};
+			const at = (run: Run, step: number) => {
+				if (step > run.steps.length) throw refused(messages.message("noStep", step));
+				return step - 1;
+			};
 			return {
-				tasks: () => self.derive([stored.value], ([value]) => value.tasks),
-				add: async ({ title, notes = "" }, ctx) => {
-					let id = "";
-					await stored.update(({ last, tasks }) => {
-						if (tasks.length >= TASKS_MAX) throw refused(messages.message("full"));
-						id = String(last + 1);
-						const task: Task = { id, title, notes, status: "todo", updated: Date.now() };
-						return { last: last + 1, tasks: [...tasks, task] };
+				runs: () => runs.value,
+				start: async ({ title, steps }, ctx) => {
+					if (steps.length === 0) throw refused(messages.message("noSteps"));
+					const now = Date.now();
+					const run = started(crypto.randomUUID(), title, steps, now);
+					await runs.update((all) => {
+						const before = all.map((each) => (each.status === "running" ? stopped(each, now) : each));
+						return [...before, run].slice(-RUNS_MAX);
 					}, ctx);
-					return id;
+					return run;
 				},
-				update: ({ task, ...given }, ctx) =>
-					stored.update(({ last, tasks }) => {
-						found(tasks, task);
-						const to = (held: Task) => ({ ...held, ...given, updated: Date.now() });
-						return { last, tasks: tasks.map((each) => (each.id === task ? to(each) : each)) };
+				progress: ({ step, count, total }, ctx) =>
+					change((run) => progressed(run, at(run, step), count, total, Date.now()), ctx),
+				complete: ({ step }, ctx) => change((run) => completed(run, at(run, step), Date.now()), ctx),
+				add: ({ steps }, ctx) =>
+					change((run) => {
+						if (run.steps.length + steps.length > STEPS_MAX) throw refused(messages.message("full"));
+						return added(run, steps, Date.now());
 					}, ctx),
-				remove: ({ task }, ctx) =>
-					stored.update(({ last, tasks }) => {
-						found(tasks, task);
-						return { last, tasks: tasks.filter((each) => each.id !== task) };
-					}, ctx),
+				stop: (_args, ctx) => change((run) => stopped(run, Date.now()), ctx),
 			};
 		},
 	});
-
-	host.serve(
-		Places,
-		({ workspace }, _principal, _admitted, self) => {
-			const things = self.get(Things, {});
-			return {
-				ensure: async ({ level }, ctx) => {
-					// The levels are the session, the workspace right above it, and Pi.
-					const { located } = await ctx.get(Locate, { ...NOT_ASKED, workspace });
-					const path = located.value.kind === "ready" ? located.value.path : [];
-					const at =
-						level === "session"
-							? workspace
-							: level === "global"
-								? path[0]?.workspace
-								: path.length > 2
-									? path.at(-2)?.workspace
-									: undefined;
-					if (at === undefined) throw refused(messages.message("noLevel", level));
-					const by = { kind: "plugin", plugin: piTasksPlugin.name } as const;
-					const made = { workspace: at, name: "Tasks", input: {}, by, key: at };
-					return { list: (await makeThing(things, ListKind, made, ctx)).thing };
-				},
-			};
-		},
-		{
-			admit: ({ workspace }, principal) => {
-				const caller = callerOfPrincipal(principal);
-				return constant(
-					caller.kind === "agent" && caller.session === workspace
-						? allow({})
-						: deny("pi-tasks: a session's own agents only", messages.message("agentsOnly")),
-				);
-			},
-		},
-	);
 });

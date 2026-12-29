@@ -1,3 +1,10 @@
+## [0.3.0]
+
+### Changed
+
+- The session, project and global task lists are replaced by a live checklist for the task under way, with step
+  counters and running times, in the transcript and by the composer.
+
 ## [0.2.0]
 
 ### Changed

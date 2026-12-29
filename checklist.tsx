@@ -1,0 +1,142 @@
+// What a person sees of a session's task: the card in the transcript where it started, and the line by the composer
+// while it runs. Both follow it live and tick its clocks.
+import type { SessionId } from "@earendil-works/pi-roam/v1";
+import type { MentionWhere } from "@earendil-works/pi-roam/v1/mentions";
+import { useMessages, useThing, useThings } from "@earendil-works/pi-roam/v1/web";
+import { useEffect, useState } from "react";
+import styles from "./checklist.module.css";
+import { type ChecklistId, ChecklistKind, type Run, type Step } from "./contract.ts";
+import { messages } from "./messages.ts";
+
+const RUNS = ["runs"] as const;
+
+/** `0:07`, `12:03`, `1:02:03`. */
+export function duration(ms: number): string {
+	const seconds = Math.max(0, Math.floor(ms / 1000));
+	const two = (n: number) => String(n).padStart(2, "0");
+	const [h, m, s] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
+	return h > 0 ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
+}
+
+/** The time now, again each second while `ticking`. */
+function useNow(ticking: boolean): number {
+	const [now, setNow] = useState(Date.now);
+	useEffect(() => {
+		if (!ticking) return;
+		setNow(Date.now());
+		const timer = setInterval(() => setNow(Date.now()), 1000);
+		return () => clearInterval(timer);
+	}, [ticking]);
+	return now;
+}
+
+/** Draws `children` with the session's tasks once it has a checklist the reader may see. */
+function WithRuns({
+	session,
+	children,
+}: {
+	readonly session: SessionId;
+	readonly children: (runs: readonly Run[]) => React.ReactNode;
+}) {
+	const lists = useThings(session, { kind: ChecklistKind });
+	const row = lists.kind === "ready" ? lists.rows.find((each) => each.from === null && each.letIn) : undefined;
+	return row === undefined ? null : (
+		<Held session={session} thing={row.thing as ChecklistId}>
+			{children}
+		</Held>
+	);
+}
+
+function Held({
+	session,
+	thing,
+	children,
+}: {
+	readonly session: SessionId;
+	readonly thing: ChecklistId;
+	readonly children: (runs: readonly Run[]) => React.ReactNode;
+}) {
+	const hold = useThing(ChecklistKind, session, thing, RUNS);
+	return hold.kind === "ready" ? children(hold.held.data.runs) : null;
+}
+
+/** The task `task` as it is now. */
+export function ChecklistCard({ session, task }: { readonly session: SessionId; readonly task: string }) {
+	return (
+		<WithRuns session={session}>
+			{(runs) => {
+				const run = runs.find((each) => each.id === task);
+				return run === undefined ? null : <Card run={run} />;
+			}}
+		</WithRuns>
+	);
+}
+
+function Card({ run }: { readonly run: Run }) {
+	const { t } = useMessages(messages);
+	const running = run.status === "running";
+	const now = useNow(running);
+	return (
+		<section aria-label={run.title} className={styles.card}>
+			<header className={styles.head}>
+				<span className={styles.heading}>{run.title}</span>
+				{run.status === "stopped" && <span className={styles.note}>{t("stopped")}</span>}
+				<span className={styles.time}>{duration((run.ended || now) - run.started)}</span>
+			</header>
+			<ul className={styles.list}>
+				{run.steps.map((step, i) => (
+					// biome-ignore lint/suspicious/noArrayIndexKey: steps are only appended, so a step keeps its place.
+					<Line key={i} now={run.ended || now} step={step} />
+				))}
+			</ul>
+		</section>
+	);
+}
+
+function Line({ step, now }: { readonly step: Step; readonly now: number }) {
+	const { t } = useMessages(messages);
+	return (
+		<li className={styles.step} data-status={step.status}>
+			<span aria-label={t(step.status)} className={styles.mark} role="img">
+				{step.status === "done" ? "✓" : ""}
+			</span>
+			{step.total > 0 && (
+				<span className={styles.count}>
+					{step.count}/{step.total}
+				</span>
+			)}
+			<span className={styles.title}>{step.title}</span>
+			{step.started > 0 && <span className={styles.time}>{duration((step.ended || now) - step.started)}</span>}
+		</li>
+	);
+}
+
+/** By the composer: the running task's time and the steps under way. */
+export function RunningLine({ where }: { readonly where: MentionWhere }) {
+	const { session } = where;
+	if (session === undefined) return null;
+	return (
+		<WithRuns session={session}>
+			{(runs) => {
+				const run = runs.at(-1);
+				return run?.status === "running" ? <Running run={run} /> : null;
+			}}
+		</WithRuns>
+	);
+}
+
+function Running({ run }: { readonly run: Run }) {
+	const { t } = useMessages(messages);
+	const now = useNow(true);
+	const done = run.steps.filter((step) => step.status === "done").length;
+	const doing = run.steps
+		.filter((step) => step.status === "doing")
+		.map((step) => (step.total > 0 ? `${step.count}/${step.total} ${step.title}` : step.title));
+	return (
+		<output aria-label={run.title} className={styles.running}>
+			<span className={styles.time}>{duration(now - run.started)}</span>
+			<span className={styles.note}>{t("steps", done, run.steps.length)}</span>
+			<span className={styles.doing}>{doing.join(" · ")}</span>
+		</output>
+	);
+}

@@ -1,0 +1,113 @@
+.card {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	inline-size: 100%;
+	padding: 0.75rem 1rem;
+	border-radius: 1rem;
+	background: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.head {
+	display: flex;
+	align-items: baseline;
+	gap: 0.6rem;
+}
+
+.heading {
+	flex: 1 1 0;
+	min-inline-size: 0;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.note {
+	opacity: 0.65;
+}
+
+.time {
+	flex: none;
+	font-size: 0.85em;
+	font-variant-numeric: tabular-nums;
+	opacity: 0.65;
+}
+
+.list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.step {
+	display: flex;
+	align-items: baseline;
+	gap: 0.6rem;
+	padding-block: 0.25rem;
+}
+
+.mark {
+	display: inline-flex;
+	flex: none;
+	align-self: center;
+	align-items: center;
+	justify-content: center;
+	inline-size: 1.1em;
+	block-size: 1.1em;
+	border: 2px solid color-mix(in srgb, currentColor 35%, transparent);
+	border-radius: 50%;
+	font-size: 0.85em;
+	font-weight: 700;
+}
+
+.step[data-status="doing"] .mark {
+	border-color: currentColor;
+	border-block-start-color: transparent;
+	animation: turn 1s linear infinite;
+}
+
+.step[data-status="done"] .mark {
+	border-color: currentColor;
+	opacity: 0.6;
+}
+
+.count {
+	flex: none;
+	font-variant-numeric: tabular-nums;
+}
+
+.title {
+	flex: 1 1 0;
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.step[data-status="done"] .title {
+	opacity: 0.6;
+	text-decoration: line-through;
+}
+
+.running {
+	display: flex;
+	align-items: baseline;
+	gap: 0.6rem;
+	min-inline-size: 0;
+	font-size: 0.85em;
+}
+
+.doing {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+@keyframes turn {
+	to {
+		rotate: 1turn;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.step[data-status="doing"] .mark {
+		animation: none;
+	}
+}

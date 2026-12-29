@@ -1,7 +1,8 @@
-// The task list kind (`pi-tasks.list`): one list per place. The one in a session is that session's, the one in a
-// project its sessions share, the one in Global everyone's below. Agents add, change and delete tasks; people only read them. Data only: every facet imports it.
+// The checklist kind (`pi-tasks.checklist`): one per session, holding the tasks its agent has worked through in steps,
+// the latest last. Agents write it; people read it. Data only: every facet imports it.
 import {
 	arr,
+	editor,
 	type IdOf,
 	int,
 	method,
@@ -9,82 +10,78 @@ import {
 	oneOf,
 	opt,
 	participant,
-	Server,
 	type Static,
 	str,
 	viewer,
-	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { messages } from "./messages.ts";
 import { piTasksPlugin } from "./plugin.ts";
 
-/** The most tasks one list holds. */
-export const TASKS_MAX = 500;
+export const STEPS_MAX = 100;
+/** The most tasks a session keeps; the oldest goes first. */
+export const RUNS_MAX = 20;
+export const COUNT_MAX = 1_000_000;
 
-export const LEVELS = ["session", "project", "global"] as const;
-export const Level = oneOf(...LEVELS);
-export type Level = Static<typeof Level>;
-/** What a task's number is written after, by its list's level: `%3`, `&2`, `^1`. */
-export const PREFIX: Readonly<Record<Level, string>> = { session: "%", project: "&", global: "^" };
+export const Title = str({ min: 1, max: 200 });
+export const Count = int({ min: 0, max: COUNT_MAX });
+/** A step's place in its task, from 1. */
+export const StepNumber = int({ min: 1, max: STEPS_MAX });
+/** A step as it is asked for: `total` gives it a counter (`1/15`). */
+export const NewStep = obj({ title: Title, total: opt(Count) });
+export const NewSteps = arr(NewStep, { max: STEPS_MAX });
+export type NewStep = Static<typeof NewStep>;
 
-export const Title = str({ min: 1, max: 300 });
-export const Notes = str({ max: 2000 });
-export const STATUSES = ["todo", "doing", "done"] as const;
-export const Status = oneOf(...STATUSES);
-export type Status = Static<typeof Status>;
-/** A task's number in its list, never used again. */
-export const TaskId = str({ min: 1, max: 40 });
-
-export const Task = obj({
-	id: TaskId,
+export const Step = obj({
 	title: Title,
-	notes: Notes,
-	status: Status,
-	/** Epoch milliseconds of the last change. */
-	updated: int({ min: 0 }),
+	status: oneOf("todo", "doing", "done"),
+	count: Count,
+	/** 0: the step has no counter. */
+	total: Count,
+	/** Epoch milliseconds; 0: not yet. */
+	started: int({ min: 0 }),
+	ended: int({ min: 0 }),
 });
-export type Task = Static<typeof Task>;
+export type Step = Static<typeof Step>;
 
-/** Without `make`: only the plugin's server makes lists (`Places`), so an agent may start one at any level. */
-export const ListKind = piTasksPlugin.thing("list", {
+export const RunId = str({ min: 1, max: 40 });
+/** One task worked through in steps. */
+export const Run = obj({
+	id: RunId,
+	title: Title,
+	status: oneOf("running", "done", "stopped"),
+	started: int({ min: 0 }),
+	/** 0 while running. */
+	ended: int({ min: 0 }),
+	steps: arr(Step, { max: STEPS_MAX }),
+});
+export type Run = Static<typeof Run>;
+
+/** Made by a session's agent in its session. */
+export const ChecklistKind = piTasksPlugin.thing("checklist", {
 	version: 1,
-	state: { tasks: arr(Task, { max: TASKS_MAX }) },
+	make: { atLeast: editor, for: "agents" },
+	state: { runs: arr(Run, { max: RUNS_MAX }) },
 	methods: {
-		/** Adds a task to do; answers its number. */
-		add: method(obj({ title: Title, notes: opt(Notes) }), TaskId),
-		/** Changes what is given of a task. */
-		update: method(obj({ task: TaskId, title: opt(Title), notes: opt(Notes), status: opt(Status) })),
-		remove: method(obj({ task: TaskId })),
+		/** Starts a task, stopping one still running; its first step is under way. */
+		start: method(obj({ title: Title, steps: NewSteps }), Run),
+		/** Sets a step's counter; the step is under way, and done once `count` reaches `total`. */
+		progress: method(obj({ step: StepNumber, count: Count, total: opt(Count) }), Run),
+		/** Ticks a step off. With no other step under way, the next one starts. */
+		complete: method(obj({ step: StepNumber }), Run),
+		/** Appends steps to the running task. */
+		add: method(obj({ steps: NewSteps }), Run),
+		/** Ends the running task where it is. */
+		stop: method(obj({}), Run),
 	},
 	ticks: {
-		read: { label: messages.message("tickRead"), gives: ["tasks"], atLeast: viewer },
+		read: { label: messages.message("tickRead"), gives: ["runs"], atLeast: viewer },
 		write: {
 			label: messages.message("tickWrite"),
 			for: "agents",
-			gives: ["read", "add", "update"],
-			atLeast: participant,
-		},
-		delete: {
-			label: messages.message("tickDelete"),
-			for: "agents",
-			gives: ["read", "remove"],
+			gives: ["read", "start", "progress", "complete", "add", "stop"],
 			atLeast: participant,
 		},
 	},
 });
 
-export type ListId = IdOf<typeof ListKind>;
-export const ListId = str<ListId>();
-
-/** The lists of a session's levels, for its own agents. */
-export const Places = piTasksPlugin.remote("places", {
-	version: 1,
-	params: { workspace: WorkspaceId },
-	hostAddress: () => Server(),
-	admission: obj({}),
-	state: {},
-	methods: {
-		/** The list of `level`, made if there is none. */
-		ensure: method(obj({ level: Level }), obj({ list: ListId })),
-	},
-});
+export type ChecklistId = IdOf<typeof ChecklistKind>;

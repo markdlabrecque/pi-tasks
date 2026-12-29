@@ -1,126 +1,92 @@
-// The agents' tools: read the task lists in effect in the session (its own, its project's, Global's), add a task at
-// one of those levels, change, complete or delete one.
+// The agents' tools: show the task under way as a checklist the person watches, and keep it up to date.
 import {
-	arr,
 	type Ctx,
 	defineFacet,
-	invalid,
 	obj,
-	oneOf,
 	opt,
 	type PiRoamPrincipal,
+	type Reference,
 	type SessionId,
-	str,
 	ThingsList,
 } from "@earendil-works/pi-roam/v1";
 import { chord } from "@earendil-works/pi-roam/v1/worker";
-import { answered, defineTool, getThingWith, thingTools } from "@earendil-works/pi-roam/v1/worker/harness";
-import { LEVELS, Level, type ListId, ListKind, Notes, Places, PREFIX, Task, TaskId, Title } from "./contract.ts";
-import { messages } from "./messages.ts";
-
-const REFERENCES = "`%3` is task 3 of this session, `&3` of its project, `^3` of the global list";
+import {
+	answered,
+	defineTool,
+	getThingWith,
+	makeAsAgents,
+	type SessionObjects,
+	thingTools,
+} from "@earendil-works/pi-roam/v1/worker/harness";
+import { type ChecklistId, ChecklistKind, Count, NewSteps, Run, RunId, StepNumber, Title } from "./contract.ts";
 
 export default defineFacet((_host, self) => {
-	thingTools(self, ListKind, {
-		description: `Tasks for agents to track and pick up; people read them. ${REFERENCES}.`,
+	thingTools(self, ChecklistKind, {
+		description: "A live checklist with running times, which the person watches, for any task with several steps.",
 		instructions:
-			"Put work to remember beyond this conversation on the list of the level it belongs to. " +
-			"Set a task you work on to `doing`. When its work is finished, `complete` it; never delete finished work. Refer to tasks by their ids.",
-		tools: () => [tasks(), add(), update(), complete(), remove()],
+			"For a task of several steps, `start` a checklist before the first one, then keep it current as you go: " +
+			"`complete` each step as soon as it is done. For a step that repeats (tests, problems, files), give it a " +
+			"`total` and report `progress` whenever the count moves; several steps may be under way at once. " +
+			"`stop` a task you abandon, or its clock keeps running.",
+		tools: ({ here }) => [start(here), progress(), complete(), add(), stop()],
 	});
 });
 
-function sessionOfCall(ctx: Ctx<PiRoamPrincipal>): SessionId {
+/** The session's checklist, if it has one. */
+async function found(ctx: Ctx<PiRoamPrincipal>): Promise<ChecklistId | undefined> {
 	const { principal } = ctx;
 	if (principal?.kind !== "worker") throw new Error("pi-tasks: a session worker's call only");
-	return principal.session;
-}
-
-/** The task lists living in the session or coming down to it, nearest last. */
-async function lists(ctx: Ctx<PiRoamPrincipal>) {
-	const found = await ctx.get(ThingsList, { workspace: sessionOfCall(ctx), kind: ListKind.name, from: "" });
-	const watched = await found.list.watch(ctx);
+	const session: SessionId = principal.session;
+	const things = await ctx.get(ThingsList, { workspace: session, kind: ChecklistKind.name, from: "" });
+	const watched = await things.list.watch(ctx);
 	const { rows } = watched.value;
 	await watched.stop();
-	return rows
-		.filter((row) => row.letIn && !row.hidden)
-		.map((row) => ({
-			list: row.thing as ListId,
-			level: row.from === null ? ("session" as const) : row.level === 0 ? ("global" as const) : ("project" as const),
-		}));
+	return rows.find((row) => row.from === null && row.letIn)?.thing as ChecklistId | undefined;
 }
 
-async function listOf(level: Level, ctx: Ctx<PiRoamPrincipal>): Promise<ListId | undefined> {
-	return (await lists(ctx)).findLast((each) => each.level === level)?.list;
+type Checklist = Reference<typeof ChecklistKind.contract>;
+
+/** Calls `write` on the session's checklist, which `here` makes when a task starts and there is none. */
+function onChecklist<T>(
+	write: (ref: Required<Checklist>, ctx: Ctx<PiRoamPrincipal>) => Promise<T>,
+	context: Parameters<typeof chord>[1],
+	here?: SessionObjects["here"],
+): Promise<T> {
+	return chord(async (ctx) => {
+		let list = await found(ctx);
+		if (list === undefined) {
+			if (here === undefined) throw new Error("No task is under way: `start` one.");
+			list = await makeAsAgents(here, undefined, ChecklistKind, { name: "Checklist", input: {} }, ctx);
+		}
+		return write((await getThingWith(ChecklistKind, list, "write", ctx)) as Required<Checklist>, ctx);
+	}, context);
 }
 
-function tasks() {
+function start(here: SessionObjects["here"]) {
 	return defineTool({
-		name: "tasks",
+		name: "start",
 		description:
-			`Reads the tasks of your session, its project and global (ids: ${REFERENCES}). ` +
-			"Done tasks are left out unless `done` is `yes`.",
-		parameters: obj({ done: opt(oneOf("yes", "no")) }),
-		structuredOutputSchema: obj({ tasks: arr(Task) }),
-		replay: "safe",
-		execute: async ({ done }, _api, context) =>
-			answered({
-				tasks: await chord(async (ctx) => {
-					const all: Task[] = [];
-					for (const { list, level } of await lists(ctx)) {
-						const ref = await getThingWith(ListKind, list, "read", ctx);
-						const watched = await ref.tasks.watch(ctx);
-						const held = watched.value;
-						await watched.stop();
-						for (const task of held)
-							if (done === "yes" || task.status !== "done")
-								all.push({ ...task, id: `${PREFIX[level]}${task.id}` });
-					}
-					return all;
-				}, context),
-			}),
+			"Shows the person a checklist for a task with several steps and starts its clock; the first step is under " +
+			"way. A task still running is stopped. A step with a `total` shows a counter, like `0/15`. Steps are numbered from 1 as given.",
+		parameters: obj({ title: Title, steps: NewSteps }),
+		structuredOutputSchema: obj({ task: RunId }),
+		scope: "main",
+		execute: async (args, _api, context) =>
+			answered({ task: (await onChecklist((ref, ctx) => ref.start(args, ctx), context, here)).id }),
 	});
 }
 
-function add() {
+function progress() {
 	return defineTool({
-		name: "add",
+		name: "progress",
 		description:
-			"Adds a task at `level`: your session, its project (every session there sees it) or global. " +
-			"Answers `{ id }`.",
-		parameters: obj({ level: Level, title: Title, notes: opt(Notes) }),
-		structuredOutputSchema: obj({ id: str() }),
-		execute: async ({ level, ...task }, _api, context) =>
-			answered({
-				id: await chord(async (ctx) => {
-					let list = await listOf(level, ctx);
-					if (list === undefined) {
-						const places = await ctx.get(Places, { workspace: sessionOfCall(ctx) });
-						list = (await places.ensure({ level }, ctx)).list;
-					}
-					const ref = await getThingWith(ListKind, list, "write", ctx);
-					return `${PREFIX[level]}${await ref.add(task, ctx)}`;
-				}, context),
-			}),
-	});
-}
-
-function update() {
-	return defineTool({
-		name: "update",
-		description:
-			`Changes the \`status\`, \`title\` or \`notes\` of a task by its \`id\` (${REFERENCES}); ` +
-			"what is left out stays. A finished task is closed with `complete`.",
-		parameters: obj({ id: TaskId, title: opt(Title), notes: opt(Notes), status: opt(oneOf("todo", "doing")) }),
-		structuredOutputSchema: obj({}),
-		execute: async ({ id, ...change }, _api, context) => {
-			await chord(async (ctx) => {
-				const { list, task } = await find(id, ctx);
-				const ref = await getThingWith(ListKind, list, "write", ctx);
-				await ref.update({ task, ...change }, ctx);
-			}, context);
-			return answered({});
-		},
+			"Sets the counter of step `step` (from 1) to `count`, optionally changing its `total`. The step shows as " +
+			"under way, and is ticked off once `count` reaches `total`.",
+		parameters: obj({ step: StepNumber, count: Count, total: opt(Count) }),
+		structuredOutputSchema: obj({ task: Run }),
+		scope: "main",
+		execute: async (args, _api, context) =>
+			answered({ task: await onChecklist((ref, ctx) => ref.progress(args, ctx), context) }),
 	});
 }
 
@@ -128,43 +94,36 @@ function complete() {
 	return defineTool({
 		name: "complete",
 		description:
-			`Marks a finished task done by its \`id\` (${REFERENCES}). This is how a task is closed: it stays on ` +
-			"record, hidden from the open tasks. `update` with `status` reopens it.",
-		parameters: obj({ id: TaskId }),
-		structuredOutputSchema: obj({}),
-		execute: async ({ id }, _api, context) => {
-			await chord(async (ctx) => {
-				const { list, task } = await find(id, ctx);
-				await (await getThingWith(ListKind, list, "write", ctx)).update({ task, status: "done" }, ctx);
-			}, context);
-			return answered({});
-		},
+			"Ticks off step `step` (from 1). With no other step under way the next one starts; the last one ends the " +
+			"task and stops its clock.",
+		parameters: obj({ step: StepNumber }),
+		structuredOutputSchema: obj({ task: Run }),
+		scope: "main",
+		execute: async (args, _api, context) =>
+			answered({ task: await onChecklist((ref, ctx) => ref.complete(args, ctx), context) }),
 	});
 }
 
-/** The list and number a task's id (`&2`) names, seen from the calling session. */
-async function find(id: string, ctx: Ctx<PiRoamPrincipal>): Promise<{ list: ListId; task: string }> {
-	const level = LEVELS.find((each) => id.startsWith(PREFIX[each]));
-	const list = level === undefined ? undefined : await listOf(level, ctx);
-	if (list === undefined)
-		throw invalid("args", `pi-tasks: no task ${id} here`, { message: messages.message("noTask") });
-	return { list, task: id.slice(1) };
+function add() {
+	return defineTool({
+		name: "add",
+		description: "Appends steps to the running task, for work you find along the way.",
+		parameters: obj({ steps: NewSteps }),
+		structuredOutputSchema: obj({ task: Run }),
+		scope: "main",
+		execute: async (args, _api, context) =>
+			answered({ task: await onChecklist((ref, ctx) => ref.add(args, ctx), context) }),
+	});
 }
 
-function remove() {
+function stop() {
 	return defineTool({
-		name: "delete",
-		description:
-			`Deletes a task by its \`id\` (${REFERENCES}) for good; its number is not used again. ` +
-			"Never for finished work: close that with `complete`. Delete only when asked to, or for a task added by mistake.",
-		parameters: obj({ id: TaskId }),
-		structuredOutputSchema: obj({}),
-		execute: async ({ id }, _api, context) => {
-			await chord(async (ctx) => {
-				const { list, task } = await find(id, ctx);
-				await (await getThingWith(ListKind, list, "delete", ctx)).remove({ task }, ctx);
-			}, context);
-			return answered({});
-		},
+		name: "stop",
+		description: "Ends the running task with steps left undone and stops its clock.",
+		parameters: obj({}),
+		structuredOutputSchema: obj({ task: Run }),
+		scope: "main",
+		execute: async (args, _api, context) =>
+			answered({ task: await onChecklist((ref, ctx) => ref.stop(args, ctx), context) }),
 	});
 }

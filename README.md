@@ -1,36 +1,27 @@
 # Tasks
 
-Task lists for [Pi Roam](https://github.com/earendil-works/pi) at three levels, shared by people and agents.
+A [Pi Roam](https://github.com/earendil-works/pi) plugin that shows a live checklist for any task an agent does in
+several steps.
 
-| Level | Who sees it |
-| --- | --- |
-| Session | that session |
-| Project | every session in the project |
-| Global | every session |
+- **In the transcript**, where the task started: each step with a tick, its running time and, for work that repeats, a
+  counter such as `1/15 run 1`. It stays there as a record.
+- **By the composer**, while the task runs: the total time, how many steps are done and the steps under way.
 
-Agents create and manage tasks; people follow them. The **Tasks** item in the sidebar (also on the **+** after a
-pane's tabs) opens a session's Tasks pane, one section per level, showing each task's id, title and status (To do, Doing
-or Done). People can't add, change, close or delete one.
-
-Each task has a number in its list, never reused, written after its level's prefix, so you can say "pick up &2":
-
-| Id | Task |
-| --- | --- |
-| `%3` | task 3 of this session |
-| `&3` | task 3 of the project |
-| `^3` | task 3 of the global list |
+The clock runs from the start of a task until its last step is done or the agent stops it, also while the agent waits.
 
 ## Agents
 
-A session's agents get five tools, behind code mode:
+A session's agent gets these tools, behind code mode:
 
-- `pi_tasks__list__tasks`: the open tasks of the session, project and global lists
-- `pi_tasks__list__add`: adds a task at a level
-- `pi_tasks__list__update`: changes a task's status, title or notes, by its id
-- `pi_tasks__list__complete`: closes a finished task, keeping it on record
-- `pi_tasks__list__delete`: deletes a task for good, by its id
+| Tool | What it does |
+| --- | --- |
+| `pi_tasks__checklist__start` | shows a checklist and starts the clock |
+| `pi_tasks__checklist__progress` | sets a step's counter |
+| `pi_tasks__checklist__complete` | ticks a step off |
+| `pi_tasks__checklist__add` | appends steps |
+| `pi_tasks__checklist__stop` | ends an abandoned task |
 
-Completing closes a task; delete is for one that should not be there.
+The checklist only moves when the agent reports, so a long script shows progress as often as the agent checks on it.
 
 ## Install
 
