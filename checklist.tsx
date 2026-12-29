@@ -1,10 +1,10 @@
 // What a person sees of a session's task. While it runs, its card is pinned above the composer, foldable to one line;
 // once over, the card stands in the transcript where it started. Both follow it live and tick its clocks.
 import type { SessionId } from "@earendil-works/pi-roam/v1";
-import { useMessages, useThing, useThings } from "@earendil-works/pi-roam/v1/web";
+import { useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useState } from "react";
 import styles from "./checklist.module.css";
-import { type ChecklistId, ChecklistKind, type Run, type Step } from "./contract.ts";
+import { Board, type Run, type Step } from "./contract.ts";
 import { messages } from "./messages.ts";
 
 const RUNS = ["runs"] as const;
@@ -29,7 +29,7 @@ function useNow(ticking: boolean): number {
 	return now;
 }
 
-/** Draws `children` with the session's tasks once it has a checklist the reader may see. */
+/** Draws `children` with the session's tasks, for a reader of the session. */
 function WithRuns({
 	session,
 	children,
@@ -37,25 +37,7 @@ function WithRuns({
 	readonly session: SessionId;
 	readonly children: (runs: readonly Run[]) => React.ReactNode;
 }) {
-	const lists = useThings(session, { kind: ChecklistKind });
-	const row = lists.kind === "ready" ? lists.rows.find((each) => each.from === null && each.letIn) : undefined;
-	return row === undefined ? null : (
-		<Held session={session} thing={row.thing as ChecklistId}>
-			{children}
-		</Held>
-	);
-}
-
-function Held({
-	session,
-	thing,
-	children,
-}: {
-	readonly session: SessionId;
-	readonly thing: ChecklistId;
-	readonly children: (runs: readonly Run[]) => React.ReactNode;
-}) {
-	const hold = useThing(ChecklistKind, session, thing, RUNS);
+	const hold = useHeld(Board, { session }, RUNS);
 	return hold.kind === "ready" ? children(hold.held.data.runs) : null;
 }
 
@@ -78,7 +60,7 @@ function Pinned({ title }: { readonly title: string }) {
 	return <p className={styles.note}>{t("pinned", title)}</p>;
 }
 
-function Card({ run }: { readonly run: Run }) {
+export function Card({ run }: { readonly run: Run }) {
 	const { t } = useMessages(messages);
 	const now = useNow(false);
 	return (
@@ -137,7 +119,7 @@ export function RunningCard({ session }: { readonly session: SessionId }) {
 }
 
 /** Open: every step. Folded: the time, the steps done and those under way. */
-function Running({ run }: { readonly run: Run }) {
+export function Running({ run }: { readonly run: Run }) {
 	const { t } = useMessages(messages);
 	const now = useNow(true);
 	const [open, setOpen] = useState(true);

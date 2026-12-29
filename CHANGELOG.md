@@ -4,6 +4,7 @@
 
 - The session, project and global task lists are replaced by a live checklist for the task under way, with step
   counters and running times, pinned above the message box while it runs and kept in the transcript after.
+- Nothing of the plugin shows in the **+** menu of a session.
 
 ## [0.2.0]
 

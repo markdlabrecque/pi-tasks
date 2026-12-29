@@ -1,15 +1,15 @@
-// The checklist kind (`pi-tasks.checklist`): one per session, holding the tasks its agent has worked through in steps,
-// the latest last. Agents write it; people read it. Data only: every facet imports it.
+// A session's checklist (`pi-tasks.board`): the tasks its agent has worked through in steps, the latest last. The
+// session's agents write it; who may read the session reads it. It is no thing, so no menu or list of things holds it.
+// Data only: every facet imports it.
 import {
 	arr,
-	editor,
-	type IdOf,
 	int,
 	method,
 	obj,
 	oneOf,
 	opt,
-	participant,
+	Server,
+	SessionId,
 	type Static,
 	str,
 	viewer,
@@ -56,10 +56,19 @@ export const Run = obj({
 });
 export type Run = Static<typeof Run>;
 
-/** Made by a session's agent in its session. */
+/** What the agent's tools are named under (`pi_tasks__checklist__start`). No thing of it is ever made. */
 export const ChecklistKind = piTasksPlugin.thing("checklist", {
 	version: 1,
-	make: { atLeast: editor, for: "agents" },
+	state: {},
+	methods: {},
+	ticks: { read: { label: messages.message("tickRead"), gives: [], atLeast: viewer } },
+});
+
+export const Board = piTasksPlugin.remote("board", {
+	version: 1,
+	params: { session: SessionId },
+	hostAddress: () => Server(),
+	admission: obj({}),
 	state: { runs: arr(Run, { max: RUNS_MAX }) },
 	methods: {
 		/** Starts a task, stopping one still running; its first step is under way. */
@@ -74,14 +83,7 @@ export const ChecklistKind = piTasksPlugin.thing("checklist", {
 		stop: method(obj({}), Run),
 	},
 	ticks: {
-		read: { label: messages.message("tickRead"), gives: ["runs"], atLeast: viewer },
-		write: {
-			label: messages.message("tickWrite"),
-			for: "agents",
-			gives: ["read", "start", "progress", "complete", "add", "stop"],
-			atLeast: participant,
-		},
+		read: { gives: ["runs"] },
+		write: { gives: ["read", "start", "progress", "complete", "add", "stop"] },
 	},
 });
-
-export type ChecklistId = IdOf<typeof ChecklistKind>;

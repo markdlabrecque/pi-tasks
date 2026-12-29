@@ -1,20 +1,23 @@
-// The agents' tools through a real session worker: the first start makes the session's checklist; its counters and
-// ticks are read back.
+// The agents' tools through a real session worker: the session's checklist takes its counters and ticks; a person
+// reads it and can't write it.
 import assert from "node:assert/strict";
 import { cp, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
+import { BACKGROUND_CONTEXT as context, type SessionId, until } from "@earendil-works/pi-roam/v1";
 import {
+	owner,
 	TEST_MODEL_PROVIDER,
 	type TestHarness,
 	type TestServer,
 	testHarness,
 	testServer,
+	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
+import { Board } from "../contract.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 
@@ -62,5 +65,16 @@ it("starts a checklist, counts and ticks off its steps", async () => {
 			["report", "todo", 0, 0],
 		],
 		text,
+	);
+
+	const ann = await owner(t, context);
+	await t.host.root(
+		async (ctx) => {
+			const board = await ctx.get(Board, { session: h.workspace as SessionId });
+			await until(board.runs!, (runs) => runs[0]?.status === "stopped", within("the task", ctx));
+			assert.equal(board.start, undefined);
+		},
+		context,
+		{ principal: ann },
 	);
 });

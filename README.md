@@ -25,6 +25,9 @@ A session's agent gets these tools, behind code mode:
 
 The checklist only moves when the agent reports, so a long script shows progress as often as the agent checks on it.
 
+The checklist is no thing in the session, so the **+** menu never lists it. A session's checklists stay stored after
+the session is deleted.
+
 ## One thing to know
 
 Pi Roam has no slot above the message box, so this plugin replaces its transcript dock with a copy that adds the card. A

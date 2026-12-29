@@ -1,6 +1,6 @@
-// The page: the checklist as the start call's card, the running card above the composer, and the kind's title.
+// The page: the checklist as the start call's card, the running card above the composer, and its texts.
 import { agentTool, defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { Components, componentOf, TaskAltIcon, thingPage } from "@earendil-works/pi-roam/v1/web";
+import { Components, componentOf } from "@earendil-works/pi-roam/v1/web";
 import { type ItemCall, TranscriptDock, toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
 import { ChecklistCard } from "./checklist.tsx";
 import { ChecklistKind } from "./contract.ts";
@@ -8,7 +8,6 @@ import { ChecklistDock } from "./dock.tsx";
 import { messages } from "./messages.ts";
 
 export default defineFacet((_host, self) => {
-	thingPage(self, ChecklistKind, { title: messages.message("kindTitle"), icon: TaskAltIcon, views: [] });
 	toolCard(self, agentTool(ChecklistKind.name, "start"), {
 		describe: () => ({ kind: "edit", verb: messages.message("started") }),
 		standalone: true,

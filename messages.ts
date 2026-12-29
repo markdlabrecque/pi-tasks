@@ -3,9 +3,7 @@ import { piTasksPlugin } from "./plugin.ts";
 
 export const messages = piTasksPlugin.messages({
 	en: {
-		kindTitle: "Checklist",
 		tickRead: "Read",
-		tickWrite: "Keep up to date (agents)",
 		started: "Started a checklist",
 		stopped: "Stopped",
 		pinned: (title: string) => `${title}: in progress, pinned above the message box`,
@@ -19,9 +17,7 @@ export const messages = piTasksPlugin.messages({
 		full: "This task has too many steps.",
 	},
 	de: {
-		kindTitle: "Checkliste",
 		tickRead: "Lesen",
-		tickWrite: "Aktuell halten (Agenten)",
 		started: "Checkliste begonnen",
 		stopped: "Abgebrochen",
 		pinned: (title: string) => `${title}: läuft, über dem Eingabefeld angeheftet`,
