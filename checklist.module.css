@@ -65,6 +65,11 @@
 	animation: turn 1s linear infinite;
 }
 
+.step[data-status="paused"] .mark {
+	border-color: currentColor;
+	border-style: dashed;
+}
+
 .step[data-status="done"] .mark {
 	border-color: currentColor;
 	opacity: 0.6;

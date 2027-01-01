@@ -4,7 +4,7 @@ import type { SessionId } from "@earendil-works/pi-roam/v1";
 import { useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useState } from "react";
 import styles from "./checklist.module.css";
-import { Board, type Run, type Step } from "./contract.ts";
+import { Board, type Shown, type Step } from "./contract.ts";
 import { messages } from "./messages.ts";
 
 const RUNS = ["runs"] as const;
@@ -35,7 +35,7 @@ function WithRuns({
 	children,
 }: {
 	readonly session: SessionId;
-	readonly children: (runs: readonly Run[]) => React.ReactNode;
+	readonly children: (runs: readonly Shown[]) => React.ReactNode;
 }) {
 	const hold = useHeld(Board, { session }, RUNS);
 	return hold.kind === "ready" ? children(hold.held.data.runs) : null;
@@ -60,7 +60,7 @@ function Pinned({ title }: { readonly title: string }) {
 	return <p className={styles.note}>{t("pinned", title)}</p>;
 }
 
-export function Card({ run }: { readonly run: Run }) {
+export function Card({ run }: { readonly run: Shown }) {
 	const { t } = useMessages(messages);
 	const now = useNow(false);
 	return (
@@ -75,21 +75,39 @@ export function Card({ run }: { readonly run: Run }) {
 	);
 }
 
-function Steps({ run, now }: { readonly run: Run; readonly now: number }) {
+function Steps({ run, now }: { readonly run: Shown; readonly now: number }) {
 	return (
 		<ul className={styles.list}>
 			{run.steps.map((step, i) => (
-				// biome-ignore lint/suspicious/noArrayIndexKey: steps are only appended, so a step keeps its place.
-				<Line key={i} now={now} over={run.status !== "running"} step={step} />
+				<Line
+					// biome-ignore lint/suspicious/noArrayIndexKey: steps are only appended, so a step keeps its place.
+					key={i}
+					now={now}
+					over={run.status !== "running"}
+					paused={run.paused !== undefined && run.paused > 0}
+					step={step}
+				/>
 			))}
 		</ul>
 	);
 }
 
-function Line({ step, now, over }: { readonly step: Step; readonly now: number; readonly over: boolean }) {
+function Line({
+	step,
+	now,
+	over,
+	paused,
+}: {
+	readonly step: Step;
+	readonly now: number;
+	readonly over: boolean;
+	readonly paused: boolean;
+}) {
 	const { t } = useMessages(messages);
 	// Nothing is under way in a task that is over.
-	const status = over && step.status === "doing" ? "todo" : step.status;
+	const status = step.status !== "doing" ? step.status : over ? "todo" : paused ? "paused" : "doing";
+	// A step ticked off without having been under way has no time worth showing.
+	const timed = step.started > 0 && (step.ended === 0 || step.ended - step.started >= 1000);
 	return (
 		<li className={styles.step} data-status={status}>
 			<span aria-label={t(status)} className={styles.mark} role="img">
@@ -101,7 +119,7 @@ function Line({ step, now, over }: { readonly step: Step; readonly now: number; 
 				</span>
 			)}
 			<span className={styles.title}>{step.title}</span>
-			{step.started > 0 && <span className={styles.time}>{duration((step.ended || now) - step.started)}</span>}
+			{timed && <span className={styles.time}>{duration((step.ended || now) - step.started)}</span>}
 		</li>
 	);
 }
@@ -119,9 +137,11 @@ export function RunningCard({ session }: { readonly session: SessionId }) {
 }
 
 /** Open: every step. Folded: the time, the steps done and those under way. */
-export function Running({ run }: { readonly run: Run }) {
+export function Running({ run }: { readonly run: Shown }) {
 	const { t } = useMessages(messages);
-	const now = useNow(true);
+	const paused = run.paused !== undefined && run.paused > 0;
+	const ticking = useNow(!paused);
+	const now = run.paused || ticking;
 	const [open, setOpen] = useState(true);
 	const done = run.steps.filter((step) => step.status === "done").length;
 	const doing = run.steps
@@ -132,6 +152,7 @@ export function Running({ run }: { readonly run: Run }) {
 			<button aria-expanded={open} className={styles.fold} onClick={() => setOpen(!open)} type="button">
 				<span aria-hidden="true">{open ? "▾" : "▸"}</span>
 				<span className={styles.heading}>{open ? run.title : doing.join(" · ")}</span>
+				{paused && <span className={styles.note}>{t("paused")}</span>}
 				<span className={styles.note}>{t("steps", done, run.steps.length)}</span>
 				<span className={styles.time}>{duration(now - run.started)}</span>
 			</button>

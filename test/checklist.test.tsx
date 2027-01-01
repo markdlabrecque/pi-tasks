@@ -38,6 +38,9 @@ it("pins a running task with its counters, folds it, and ticks nothing in one th
 	await page.user.click(page.screen.getByRole("button", { expanded: true }));
 	assert.match(card.textContent ?? "", /0\/15 run 10\/2 steps/);
 	assert.ok(page.screen.queryByText("run 2") === null);
+	page.render(<Running run={{ ...run, paused: run.started + 5000 }} />);
+	await page.screen.findByText("Paused");
+	assert.ok(page.screen.queryByRole("img", { name: "Under way" }) === null);
 	page.render(<Card run={{ ...run, status: "stopped", ended: Date.now() }} />);
 	await page.screen.findByText("Stopped");
 	assert.ok(page.screen.queryByRole("img", { name: "Under way" }) === null);

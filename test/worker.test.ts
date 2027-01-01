@@ -78,3 +78,32 @@ it("starts a checklist, counts and ticks off its steps", async () => {
 		{ principal: ann },
 	);
 });
+
+it("pauses a task left running when the agent stops, and resumes it with the next run", async () => {
+	const ann = await owner(t, context);
+	const paused = (want: boolean) =>
+		t.host.root(
+			async (ctx) => {
+				const board = await ctx.get(Board, { session: h.workspace as SessionId });
+				await until(board.runs!, (runs) => (runs[0]?.paused ?? 0) > 0 === want, within("the pause", ctx));
+			},
+			context,
+			{ principal: ann },
+		);
+	const call = (code: string) => fauxAssistantMessage([fauxToolCall("codemode", { code })], { stopReason: "toolUse" });
+	h.respond([
+		call('await tools.pi_tasks__checklist__start({ title: "Wait", steps: [{ title: "build" }] });'),
+		fauxAssistantMessage([fauxText("Waiting.")]),
+	]);
+	assert.equal((await h.ask("Build.", context)).status, "done");
+	await paused(true);
+	h.respond([fauxAssistantMessage([fauxText("Still waiting.")])]);
+	assert.equal((await h.ask("And?", context)).status, "done");
+	await paused(true);
+	h.respond([
+		call("await tools.pi_tasks__checklist__complete({ step: 1 });"),
+		fauxAssistantMessage([fauxText("Done.")]),
+	]);
+	assert.equal((await h.ask("Finish.", context)).status, "done");
+	await paused(false);
+});

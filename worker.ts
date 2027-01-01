@@ -1,18 +1,46 @@
 // The agents' tools: show the task under way as a checklist the person watches, and keep it up to date.
 import {
+	arr,
 	type Ctx,
+	contribute,
 	defineFacet,
 	type JsonObject,
 	obj,
 	opt,
 	type PiRoamPrincipal,
 	type Reference,
+	type Static,
+	str,
 } from "@earendil-works/pi-roam/v1";
-import { chord } from "@earendil-works/pi-roam/v1/worker";
-import { answered, defineTool, thingTools } from "@earendil-works/pi-roam/v1/worker/harness";
+import { conversationKey } from "@earendil-works/pi-roam/v1/harness";
+import { chord, defineExtension, GenerationTask, hook } from "@earendil-works/pi-roam/v1/worker";
+import { answered, defineTool, HarnessPlugins, thingTools } from "@earendil-works/pi-roam/v1/worker/harness";
 import { Board, ChecklistKind, Count, NewSteps, Run, RunId, StepNumber, Title } from "./contract.ts";
+import { piTasksPlugin } from "./plugin.ts";
+import { open } from "./steps.ts";
 
-export default defineFacet((_host, self) => {
+/** Pauses the running task while its conversation has no run under way. */
+const clocks = defineExtension({
+	name: piTasksPlugin.id("clocks"),
+	hooks: [
+		hook(GenerationTask, {
+			beforeRequest: async (_request, api, context) => {
+				const conversation = conversationKey(api.conversationId);
+				await onBoard((ref, ctx) => ref.resume({ conversation }, ctx), context);
+				return undefined;
+			},
+			onRunEnd: async (_end, api, context) => {
+				const conversation = conversationKey(api.conversationId);
+				await onBoard((ref, ctx) => ref.pause({ conversation }, ctx), context);
+			},
+		}),
+	],
+});
+
+export default defineFacet((host, self) => {
+	contribute(host, piTasksPlugin.id("clocks"), (part) => {
+		part.contribute(HarnessPlugins, [clocks]);
+	});
 	thingTools(self, ChecklistKind, {
 		description: "A live checklist with running times, which the person watches, for any task with several steps.",
 		instructions:
@@ -37,6 +65,10 @@ function onBoard<T>(
 	}, context);
 }
 
+/** A tick's answer: `open` names the steps still to tick off, so none is forgotten. */
+const Ticked = obj({ task: Run, open: arr(str()) });
+const ticked = (task: Static<typeof Run>) => answered({ task, open: open(task) });
+
 function start() {
 	return defineTool({
 		name: "start",
@@ -52,8 +84,11 @@ function start() {
 			const task = answer && typeof answer === "object" && !Array.isArray(answer) ? answer.task : undefined;
 			return typeof task === "string" ? { task } : {};
 		},
-		execute: async (args, _api, context) =>
-			answered({ task: (await onBoard((ref, ctx) => ref.start(args, ctx), context)).id }),
+		execute: async (args, api, context) => {
+			const conversation = conversationKey(api.conversationId);
+			const run = await onBoard((ref, ctx) => ref.start({ conversation, ...args }, ctx), context);
+			return answered({ task: run.id });
+		},
 	});
 }
 
@@ -64,10 +99,9 @@ function progress() {
 			"Sets the counter of step `step` (from 1) to `count`, optionally changing its `total`. The step shows as " +
 			"under way, and is ticked off once `count` reaches `total`.",
 		parameters: obj({ step: StepNumber, count: Count, total: opt(Count) }),
-		structuredOutputSchema: obj({ task: Run }),
+		structuredOutputSchema: Ticked,
 		scope: "main",
-		execute: async (args, _api, context) =>
-			answered({ task: await onBoard((ref, ctx) => ref.progress(args, ctx), context) }),
+		execute: async (args, _api, context) => ticked(await onBoard((ref, ctx) => ref.progress(args, ctx), context)),
 	});
 }
 
@@ -76,12 +110,11 @@ function complete() {
 		name: "complete",
 		description:
 			"Ticks off step `step` (from 1). With no other step under way the next one starts; the last one ends the " +
-			"task and stops its clock.",
+			"task and stops its clock. The answer's `open` lists the steps not yet ticked: check none of them is finished.",
 		parameters: obj({ step: StepNumber }),
-		structuredOutputSchema: obj({ task: Run }),
+		structuredOutputSchema: Ticked,
 		scope: "main",
-		execute: async (args, _api, context) =>
-			answered({ task: await onBoard((ref, ctx) => ref.complete(args, ctx), context) }),
+		execute: async (args, _api, context) => ticked(await onBoard((ref, ctx) => ref.complete(args, ctx), context)),
 	});
 }
 

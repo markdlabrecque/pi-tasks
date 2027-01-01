@@ -1,3 +1,11 @@
+## [0.4.0]
+
+### Changed
+
+- A running checklist pauses when its agent stops, and goes on with its next run; the time between is not counted.
+- A step ticked off without having been under way shows no time instead of `0:00`.
+- Ticking a step tells the agent which steps are still open.
+
 ## [0.3.0]
 
 ### Changed

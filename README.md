@@ -9,7 +9,9 @@ several steps.
 The checklist shows each step with a tick, its running time and, for work that repeats, a
   counter such as `1/15 run 1`.
 
-The clock runs from the start of a task until its last step is done or the agent stops it, also while the agent waits.
+The clock runs from the start of a task until its last step is done or the agent stops it. While the agent's turn has
+ended with the task still running, also when it waits for a background command, the checklist reads **Paused** and its
+clocks stand still; they go on with the agent's next run.
 
 ## Agents
 

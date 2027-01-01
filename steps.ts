@@ -67,3 +67,16 @@ export function stopped(run: Run, now: number): Run {
 	const steps = run.steps.map((each) => (each.status === "doing" ? { ...each, ended: now } : each));
 	return { ...run, steps, status: "stopped", ended: now };
 }
+
+/** `run` after standing still for `idle`: neither its clock nor those of the steps under way count that time. */
+export function resumed(run: Run, idle: number): Run {
+	const steps = run.steps.map((each) => (each.status === "doing" ? { ...each, started: each.started + idle } : each));
+	return { ...run, started: run.started + idle, steps };
+}
+
+/** The steps still to tick off, as the agent is told them. */
+export function open(run: Run): string[] {
+	return run.steps.flatMap((each, i) =>
+		each.status === "done" ? [] : [`${i + 1}. ${each.title}${each.status === "doing" ? " (under way)" : ""}`],
+	);
+}

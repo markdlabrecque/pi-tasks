@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "pi-tasks",
-	"version": "0.3.0",
+	"version": "0.4.0",
 	"title": "Tasks",
 	"description": "A live checklist, with counters and running times, for tasks an agent does in several steps.",
 	"icon": "task_alt",
